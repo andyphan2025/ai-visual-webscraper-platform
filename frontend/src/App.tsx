@@ -5,6 +5,8 @@ import './index.css'
 function App() {
     const [url, setUrl] = useState('https://google.com')
     const [isConnected, setIsConnected] = useState(false)
+    const [replayStatus, setReplayStatus] = useState<{ state: string, message: string, duration?: number } | null>(null);
+    const [countdown, setCountdown] = useState<number>(0);
     const canvasRef = useRef<HTMLCanvasElement>(null)
     const socketRef = useRef<Socket | null>(null)
 
@@ -39,6 +41,15 @@ function App() {
             img.src = `data:image/jpeg;base64,${data}`
         })
 
+        socket.on('replay_status', (status: any) => {
+            setReplayStatus(status);
+            if (status.state === 'waiting' && status.duration) {
+                setCountdown(Math.ceil(status.duration / 1000));
+            } else if (status.state === 'finished') {
+                setTimeout(() => setReplayStatus(null), 3000);
+            }
+        });
+
         socket.on('recording_data', (events: any[]) => {
             const blob = new Blob([JSON.stringify(events, null, 2)], { type: 'application/json' })
             const url = URL.createObjectURL(blob)
@@ -56,6 +67,16 @@ function App() {
         }
     }, [])
 
+    useEffect(() => {
+        let interval: any;
+        if (replayStatus?.state === 'waiting' && countdown > 0) {
+            interval = setInterval(() => {
+                setCountdown((prev) => Math.max(0, prev - 0.1));
+            }, 100);
+        }
+        return () => clearInterval(interval);
+    }, [replayStatus, countdown]);
+
     const handleNavigate = () => {
         socketRef.current?.emit('navigate', url)
     }
@@ -70,6 +91,10 @@ function App() {
 
     const handleForward = () => {
         socketRef.current?.emit('go_forward');
+    }
+
+    const handleReplay = () => {
+        socketRef.current?.emit('replay');
     }
 
     const handleInteraction = (type: string, e: any) => {
@@ -94,9 +119,9 @@ function App() {
 
         if (type.startsWith('key')) {
             payload.key = e.key
+            // Add char for simpler processing if needed, though getEvents handles coalescing
+            payload.char = e.key;
         }
-
-        // For simple typing char handling, keydown usually suffices, but we might want keypress
 
         socketRef.current?.emit('interaction', payload)
     }
@@ -114,8 +139,9 @@ function App() {
                     {isConnected ? '● Connected' : '● Disconnected'}
                 </div>
                 <div className="controls">
-                    <button onClick={handleBack}>&lt;</button>
-                    <button onClick={handleForward}>&gt;</button>
+                    <button onClick={handleBack} disabled={!isConnected}>&lt;</button>
+                    <button onClick={handleForward} disabled={!isConnected}>&gt;</button>
+                    <button onClick={handleReplay} disabled={!isConnected} style={{ marginLeft: '10px' }}>Replay</button>
                     <input
                         type="text"
                         value={url}
@@ -131,6 +157,25 @@ function App() {
                     <button onClick={handleDownloadRecording}>Download Recording</button>
                 </div>
             </header>
+
+            {replayStatus && (
+                <div style={{
+                    backgroundColor: replayStatus.state === 'waiting' ? '#ff9800' : '#4caf50',
+                    color: 'white',
+                    padding: '10px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    position: 'sticky',
+                    top: 0,
+                    zIndex: 100,
+                    width: '100%',
+                    boxSizing: 'border-box'
+                }}>
+                    {replayStatus.message}
+                    {replayStatus.state === 'waiting' && ` (${countdown.toFixed(1)}s)`}
+                </div>
+            )}
+
             <main>
                 <div id="browser-viewport">
                     <canvas

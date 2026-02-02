@@ -44,6 +44,10 @@ io.on('connection', (socket) => {
         await session.goForward();
     });
 
+    socket.on('replay', async () => {
+        await session.replay();
+    });
+
     socket.on('disconnect', async () => {
         console.log('User disconnected:', socket.id);
         await session.close();
