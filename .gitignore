@@ -2,3 +2,6 @@
 **/node_modules
 user_data
 **/.env
+ai-browser-agent/avs-ai-browser-agent-0.0.1.tgz
+backend/package-lock.json
+.gitignore

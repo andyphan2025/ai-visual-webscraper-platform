@@ -8,6 +8,7 @@
     "start": "node dist/server.js"
   },
   "dependencies": {
+    "@avs/ai-browser-agent": "file:../ai-browser-agent",
     "dotenv": "^17.2.3",
     "express": "^4.18.2",
     "patchright": "^1.57.0",
