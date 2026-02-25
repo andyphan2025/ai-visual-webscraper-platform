@@ -1,16 +1,20 @@
-
 import { BrowserClient } from '../core/BrowserClient';
 import { LLMService, LLMMessage } from '../core/LLMService';
 import { AgentState } from './AgentState';
+import { DOMSerializer } from '../core/DOMSerializer';
 import { z } from 'zod';
 
 // Define the action schema for structured output
 const ActionSchema = z.object({
-    action: z.enum(['click', 'type', 'scroll', 'navigate', 'wait', 'done', 'fail']),
-    selector: z.string().optional(),
+    memory: z.string().optional().describe("Internal memory. Provide this to overwrite your scratchpad, track long-term goals, or save data. Omit if no update is needed."),
+    action: z.enum(['click', 'type', 'scroll', 'navigate', 'wait', 'upload', 'extract', 'done', 'fail']),
+    selector: z.string().optional().describe("Exact CSS selector from the DOM tree, e.g. 'body > div:nth-of-type(2) > form > input'"),
     text: z.string().optional(),
     url: z.string().optional(),
+    path: z.string().optional().describe("Absolute file path to upload"),
+    attributes: z.array(z.string()).optional().describe("Specific attributes to extract, e.g. ['href', 'src']"),
     x: z.number().optional(),
+
     y: z.number().optional(),
     reason: z.string().describe("Reason for choosing this action")
 });
@@ -22,6 +26,7 @@ import { SYSTEM_PROMPT } from './prompts';
 export class Agent {
     private history: LLMMessage[] = [];
     private maxSteps: number = 20;
+    private agentMemory: string = "No memory initialized yet.";
 
     constructor(
         private browserClient: BrowserClient,
@@ -55,9 +60,17 @@ export class Agent {
                 break;
             }
 
-            await this.act(action);
+            const actionResult = await this.act(action);
+            if (actionResult) {
+                console.log(`Action Output: ${actionResult}`);
+                this.history.push({
+                    role: 'user',
+                    content: `Action Output:\n${actionResult}`
+                });
+            }
         }
     }
+
 
     private async observe(): Promise<AgentState> {
         const page = this.browserClient.getPage();
@@ -69,14 +82,10 @@ export class Agent {
         const screenshot = screenshotBuffer.toString('base64');
         const dataUrl = `data:image/jpeg;base64,${screenshot}`;
 
-        // Get simplified DOM (using accessibility snapshot for now as it's cleaner)
-        // @ts-ignore
-        const snapshot = await page.accessibility.snapshot();
-        const dom = JSON.stringify(snapshot, null, 2);
-        // Note: For a real full-scale agent, we might want a more sophisticated DOM serializer
-        // that includes ids, classes, interactable elements, etc.
+        // Get sophisticated DOM serialization
+        const dom = await DOMSerializer.serialize(page);
 
-        return { url, title, screenshot: dataUrl, dom };
+        return { url, title, screenshot: dataUrl, dom, memory: this.agentMemory };
     }
 
     private async think(state: AgentState): Promise<AgentAction> {
@@ -84,6 +93,9 @@ export class Agent {
         const stateDescription = `
         Current URL: ${state.url}
         Page Title: ${state.title}
+        Current Memory:
+        ${state.memory}
+
         DOM Structure (Simplified):
         \`\`\`json
         ${state.dom}
@@ -118,10 +130,15 @@ export class Agent {
             content: JSON.stringify(action)
         });
 
+        // Update internal state memory after thinking
+        if (action.memory) {
+            this.agentMemory = action.memory;
+        }
+
         return action;
     }
 
-    private async act(action: AgentAction): Promise<void> {
+    private async act(action: AgentAction): Promise<string | void> {
         const page = this.browserClient.getPage();
 
         try {
@@ -140,6 +157,28 @@ export class Agent {
                     break;
                 case 'wait':
                     await page.waitForTimeout(2000);
+                    break;
+                case 'upload':
+                    if (action.selector && action.path) await page.setInputFiles(action.selector, action.path);
+                    break;
+                case 'extract':
+                    if (action.selector) {
+                        const elements = await page.$$(action.selector);
+                        const results = [];
+                        for (let i = 0; i < elements.length; i++) {
+                            const el = elements[i];
+                            const text = await el.textContent() || '';
+                            const attrs: Record<string, string> = {};
+                            if (action.attributes) {
+                                for (const attr of action.attributes) {
+                                    const val = await el.getAttribute(attr);
+                                    if (val !== null) attrs[attr] = val;
+                                }
+                            }
+                            results.push({ index: i, text: text.trim(), ...attrs });
+                        }
+                        return `Extraction results for ${action.selector}:\n${JSON.stringify(results, null, 2)}`;
+                    }
                     break;
                 default:
                     console.log(`Unknown action or not implemented: ${action.action}`);
