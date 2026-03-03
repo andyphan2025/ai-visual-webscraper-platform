@@ -3,10 +3,10 @@ import io, { Socket } from 'socket.io-client'
 import { ArrowLeft, ArrowRight, RotateCcw, Link, Globe, Wifi, WifiOff, Download } from 'lucide-react'
 import './index.css'
 
-import { Button } from './components/ui/button'
-import { Input } from './components/ui/input'
-import { Separator } from './components/ui/separator'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './components/ui/tooltip'
+import { Button } from './ui/button'
+import { Input } from './ui/input'
+import { Separator } from './ui/separator'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip'
 import { cn } from './lib/utils'
 
 function BrowserStreamer() {
