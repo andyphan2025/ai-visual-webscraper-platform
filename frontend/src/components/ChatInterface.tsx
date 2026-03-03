@@ -1,9 +1,9 @@
 import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Bot, User, Send, StopCircle } from 'lucide-react'
-import { Button } from './ui/button'
-import { Input } from './ui/input'
-import { cn } from '../lib/utils'
+import { Button } from '@/ui/button'
+import { Input } from '@/ui/input'
+import { cn } from '@/lib/utils'
 
 interface Message {
     id: number;

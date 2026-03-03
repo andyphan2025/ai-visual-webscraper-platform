@@ -1,11 +1,11 @@
 import { useRef, useState, useEffect } from 'react'
 import io, { Socket } from 'socket.io-client'
 import { ArrowLeft, ArrowRight, RotateCcw, Link, Globe, Wifi, WifiOff, Download } from 'lucide-react'
-import { Button } from './ui/button'
-import { Input } from './ui/input'
-import { Separator } from './ui/separator'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip'
-import { cn } from '../lib/utils'
+import { Button } from '@/ui/button'
+import { Input } from '@/ui/input'
+import { Separator } from '@/ui/separator'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/ui/tooltip'
+import { cn } from '@/lib/utils'
 
 interface ReplayStatus {
     state: string;
