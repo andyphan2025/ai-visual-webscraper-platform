@@ -1,6 +1,14 @@
 @import "tailwindcss";
 
 @theme {
+    /* ── Brand color — change only this to retheme the whole app ── */
+    --color-brand:          #0D0C22;
+    --color-brand-hover:    #1f1d3a;
+    --color-brand-light:    #f0f0f8;
+    --color-brand-muted:    color-mix(in srgb, #0D0C22 40%, transparent);
+
+    /* ── Surface / bg ── */
+    --color-surface:        #F4F3F8;
     --color-border: hsl(var(--border));
     --color-input: hsl(var(--input));
     --color-ring: hsl(var(--ring));
@@ -155,4 +163,15 @@
     body {
         @apply bg-background text-foreground;
     }
+
+    html {
+        scroll-behavior: smooth;
+    }
+
+    /* Slim scrollbar */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #c8c7d8; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #9f9ec0; }
+    * { scrollbar-width: thin; scrollbar-color: #c8c7d8 transparent; }
 }
