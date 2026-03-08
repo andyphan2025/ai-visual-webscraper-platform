@@ -4,11 +4,11 @@
     /* ── Brand color — change only this to retheme the whole app ── */
     --color-brand:          #0D0C22;
     --color-brand-hover:    #1f1d3a;
-    --color-brand-light:    #f0f0f8;
+    --color-brand-light:    #f4f4f6;
     --color-brand-muted:    color-mix(in srgb, #0D0C22 40%, transparent);
 
     /* ── Surface / bg ── */
-    --color-surface:        #F4F3F8;
+    --color-surface:        #fafafa;
     --color-border: hsl(var(--border));
     --color-input: hsl(var(--input));
     --color-ring: hsl(var(--ring));
@@ -106,52 +106,49 @@
 
 @layer base {
     :root {
-        /* Light Theme (Clean & Green/Blue) */
+        /* Light Theme — neutral dark brand (#0D0C22) */
         --background: 0 0% 100%;
-        --foreground: 222.2 84% 4.9%;
+        --foreground: 240 10% 8%;
         --card: 0 0% 100%;
-        --card-foreground: 222.2 84% 4.9%;
+        --card-foreground: 240 10% 8%;
         --popover: 0 0% 100%;
-        --popover-foreground: 222.2 84% 4.9%;
-        --primary: 173 80% 40%;
-        /* Teal 600ish */
+        --popover-foreground: 240 10% 8%;
+        --primary: 243 58% 10%;           /* #0D0C22 dark navy */
         --primary-foreground: 0 0% 98%;
-        --secondary: 199 55% 96%;
-        /* Light Blue/Cyan tint */
-        --secondary-foreground: 222.2 47.4% 11.2%;
-        --muted: 210 40% 96.1%;
-        --muted-foreground: 215.4 16.3% 46.9%;
-        --accent: 199 55% 96%;
-        --accent-foreground: 222.2 47.4% 11.2%;
+        --secondary: 240 5% 96%;          /* light zinc */
+        --secondary-foreground: 240 10% 8%;
+        --muted: 240 5% 96%;
+        --muted-foreground: 240 4% 46%;
+        --accent: 240 5% 94%;
+        --accent-foreground: 240 10% 8%;
         --destructive: 0 84.2% 60.2%;
-        --destructive-foreground: 210 40% 98%;
-        --border: 214.3 31.8% 91.4%;
-        --input: 214.3 31.8% 91.4%;
-        --ring: 173 80% 40%;
+        --destructive-foreground: 0 0% 98%;
+        --border: 240 5% 90%;
+        --input: 240 5% 90%;
+        --ring: 243 58% 10%;              /* same as primary */
         --radius: 0.5rem;
     }
 
     .dark {
-        /* Keep Dark Theme accessible if needed, but primary is updated */
-        --background: 222.2 84% 4.9%;
-        --foreground: 210 40% 98%;
-        --card: 222.2 84% 4.9%;
-        --card-foreground: 210 40% 98%;
-        --popover: 222.2 84% 4.9%;
-        --popover-foreground: 210 40% 98%;
-        --primary: 173 80% 40%;
-        --primary-foreground: 222.2 47.4% 11.2%;
-        --secondary: 217.2 32.6% 17.5%;
-        --secondary-foreground: 210 40% 98%;
-        --muted: 217.2 32.6% 17.5%;
-        --muted-foreground: 215 20.2% 65.1%;
-        --accent: 217.2 32.6% 17.5%;
-        --accent-foreground: 210 40% 98%;
+        --background: 240 10% 5%;
+        --foreground: 0 0% 98%;
+        --card: 240 10% 7%;
+        --card-foreground: 0 0% 98%;
+        --popover: 240 10% 7%;
+        --popover-foreground: 0 0% 98%;
+        --primary: 0 0% 98%;
+        --primary-foreground: 240 10% 5%;
+        --secondary: 240 5% 15%;
+        --secondary-foreground: 0 0% 98%;
+        --muted: 240 5% 15%;
+        --muted-foreground: 240 4% 60%;
+        --accent: 240 5% 15%;
+        --accent-foreground: 0 0% 98%;
         --destructive: 0 62.8% 30.6%;
-        --destructive-foreground: 210 40% 98%;
-        --border: 217.2 32.6% 17.5%;
-        --input: 217.2 32.6% 17.5%;
-        --ring: 173 80% 40%;
+        --destructive-foreground: 0 0% 98%;
+        --border: 240 5% 18%;
+        --input: 240 5% 18%;
+        --ring: 0 0% 80%;
     }
 }
 
@@ -168,10 +165,29 @@
         scroll-behavior: smooth;
     }
 
-    /* Slim scrollbar */
+    /* ── Scrollbar — slim, no arrows ── */
     ::-webkit-scrollbar { width: 4px; height: 4px; }
     ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: #c8c7d8; border-radius: 999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #9f9ec0; }
-    * { scrollbar-width: thin; scrollbar-color: #c8c7d8 transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.18); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.3); }
+
+    /* Remove all arrow buttons — every possible pseudo-element variant */
+    ::-webkit-scrollbar-button,
+    ::-webkit-scrollbar-button:single-button,
+    ::-webkit-scrollbar-button:vertical:start:decrement,
+    ::-webkit-scrollbar-button:vertical:end:increment,
+    ::-webkit-scrollbar-button:horizontal:start:decrement,
+    ::-webkit-scrollbar-button:horizontal:end:increment {
+        display: none;
+        width: 0;
+        height: 0;
+    }
+
+    /* Firefox */
+    * { scrollbar-width: thin; scrollbar-color: rgba(0,0,0,0.18) transparent; }
+}
+
+@keyframes floatHero {
+    0%, 100% { transform: translateY(0px); }
+    50%       { transform: translateY(-14px); }
 }

@@ -1,298 +1,387 @@
-import { useRef, useState, useEffect } from 'react'
+import { useRef, useState, useEffect, useCallback } from 'react'
 import io, { Socket } from 'socket.io-client'
-import { ArrowLeft, ArrowRight, RotateCcw, Link, Globe, Wifi, WifiOff, Download } from 'lucide-react'
-import { Button } from '@/ui/button'
-import { Input } from '@/ui/input'
-import { Separator } from '@/ui/separator'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/ui/tooltip'
+import {
+    ArrowLeft, ArrowRight, RotateCcw, Globe,
+    Wifi, WifiOff, Download, X, Search,
+    Camera, Maximize2, Terminal, ChevronDown, ChevronUp,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { DevToolsPanel, type ConsoleEntry, type NetworkEntry, type LogLevel } from './DevToolsPanel'
 
-interface ReplayStatus {
-    state: string;
-    message: string;
-    duration?: number;
+interface ReplayStatus { state: string; message: string; duration?: number }
+
+// ─── Nav button ───────────────────────────────────────────────────────────────
+function NavBtn({
+    icon: Icon, onClick, disabled, title,
+}: { icon: React.ElementType; onClick?: () => void; disabled?: boolean; title?: string }) {
+    return (
+        <button
+            onClick={onClick} disabled={disabled} title={title}
+            className={cn(
+                'flex items-center justify-center transition-all duration-100 w-7 h-7',
+                disabled ? 'opacity-30 cursor-not-allowed' : 'hover:bg-secondary active:bg-muted cursor-pointer',
+            )}
+            style={{ borderRadius: 6 }}
+        >
+            <Icon size={15} className="text-muted-foreground" strokeWidth={2} />
+        </button>
+    )
 }
 
+// ─── Connection badge ─────────────────────────────────────────────────────────
+function ConnBadge({ connected }: { connected: boolean }) {
+    return (
+        <div
+            className={cn(
+                'flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider',
+                connected ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-500',
+            )}
+            style={{ borderRadius: 6 }}
+        >
+            {connected ? <Wifi size={11} strokeWidth={2.5} /> : <WifiOff size={11} strokeWidth={2.5} />}
+            {connected ? 'Live' : 'Offline'}
+        </div>
+    )
+}
+
+// ─── Loading bar ──────────────────────────────────────────────────────────────
+function LoadingBar({ progress, visible }: { progress: number; visible: boolean }) {
+    return (
+        <div className="absolute top-0 left-0 right-0 h-[2px] z-30 overflow-hidden">
+            <div
+                className="h-full"
+                style={{
+                    width: `${progress}%`,
+                    background: 'var(--color-brand, #3b82f6)',
+                    opacity: visible ? 1 : 0,
+                    transition: visible ? 'width 0.4s ease, opacity 0.1s' : 'width 0.2s ease, opacity 0.4s 0.2s',
+                }}
+            />
+        </div>
+    )
+}
+
+// ─── BrowserView ──────────────────────────────────────────────────────────────
 export function BrowserView() {
-    // Socket & Session State
     const [socket, setSocket] = useState<Socket | null>(null)
     const [isConnected, setIsConnected] = useState(false)
-    const [replayStatus, setReplayStatus] = useState<ReplayStatus | null>(null);
-    const [countdown, setCountdown] = useState<number>(0);
+    const [replayStatus, setReplayStatus] = useState<ReplayStatus | null>(null)
+    const [countdown, setCountdown] = useState(0)
     const socketRef = useRef<Socket | null>(null)
+    const canvasRef = useRef<HTMLCanvasElement>(null)
 
     const [url, setUrl] = useState('https://google.com')
-    const canvasRef = useRef<HTMLCanvasElement>(null)
+    const [editingUrl, setEditingUrl] = useState(false)
+    const [urlDraft, setUrlDraft] = useState(url)
     const [isFocused, setIsFocused] = useState(false)
 
+    const [pageTitle, setPageTitle] = useState<string | null>(null)
+    const [loadProgress, setLoadProgress] = useState(0)
+    const [isLoading, setIsLoading] = useState(false)
+    const loadTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+    const justNavigatedRef = useRef(false)
+
+    // DevTools
+    const [devOpen, setDevOpen] = useState(false)
+    const [devHeight, setDevHeight] = useState(240)
+    const devDragRef = useRef<{ startY: number; startH: number } | null>(null)
+    const [logs, setLogs] = useState<ConsoleEntry[]>([])
+    const [network, setNetwork] = useState<NetworkEntry[]>([])
+    const logIdRef = useRef(0)
+    const netIdRef = useRef(0)
+
+    const errorCount = logs.filter(l => l.level === 'error').length
+
+    // ── Loading bar helpers ──────────────────────────────────────────────────
+    const startLoading = useCallback(() => {
+        if (loadTimerRef.current) clearInterval(loadTimerRef.current)
+        setIsLoading(true); setLoadProgress(10)
+        justNavigatedRef.current = true
+        let prog = 10
+        loadTimerRef.current = setInterval(() => {
+            prog = Math.min(prog + (80 - prog) * 0.08, 80)
+            setLoadProgress(prog)
+        }, 80)
+    }, [])
+
+    const stopLoading = useCallback(() => {
+        if (loadTimerRef.current) clearInterval(loadTimerRef.current)
+        setLoadProgress(100)
+        setTimeout(() => { setIsLoading(false); setLoadProgress(0) }, 400)
+    }, [])
+
+    // ── Socket setup ─────────────────────────────────────────────────────────
     useEffect(() => {
-        // Initial connection
-        const newSocket = io('http://localhost:3000', {
-            transports: ['websocket']
+        const s = io('http://localhost:3000', { transports: ['websocket'] })
+        socketRef.current = s; setSocket(s)
+        s.on('connect',    () => setIsConnected(true))
+        s.on('disconnect', () => setIsConnected(false))
+        s.on('page_title', (title: string) => setPageTitle(title))
+        s.on('page_loaded', () => stopLoading())
+
+        s.on('console_log', ({ level, args }: { level: LogLevel; args: string[] }) => {
+            const now = new Date()
+            const time = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}:${now.getSeconds().toString().padStart(2,'0')}`
+            setLogs(prev => [...prev.slice(-499), { id: logIdRef.current++, level, args, time }])
         })
-        socketRef.current = newSocket
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setSocket(newSocket)
-
-        newSocket.on('connect', () => {
-            setIsConnected(true)
-            console.log('Connected to backend')
+        s.on('network_request', ({ method, url: reqUrl }: { requestId: string; method: string; url: string }) => {
+            setNetwork(prev => [...prev.slice(-299), { id: netIdRef.current++, method, url: reqUrl, reqStatus: 'pending' }])
+        })
+        s.on('network_response', ({ status, durationMs }: { requestId: string; status: number; durationMs: number }) => {
+            setNetwork(prev => prev.map((r, i) =>
+                i === prev.length - 1 ? { ...r, status, durationMs, reqStatus: 'done' } : r
+            ))
         })
 
-        newSocket.on('disconnect', () => {
-            setIsConnected(false)
-            console.log('Disconnected')
+        s.on('replay_status', (status: ReplayStatus) => {
+            setReplayStatus(status)
+            if (status.state === 'waiting' && status.duration) setCountdown(Math.ceil(status.duration / 1000))
+            else if (status.state === 'finished') setTimeout(() => setReplayStatus(null), 3000)
         })
-
-        newSocket.on('replay_status', (status: ReplayStatus) => {
-            setReplayStatus(status);
-            if (status.state === 'waiting' && status.duration) {
-                setCountdown(Math.ceil(status.duration / 1000));
-            } else if (status.state === 'finished') {
-                setTimeout(() => setReplayStatus(null), 3000);
-            }
-        });
-
-        newSocket.on('recording_data', (events: unknown[]) => {
+        s.on('recording_data', (events: unknown[]) => {
             const blob = new Blob([JSON.stringify(events, null, 2)], { type: 'application/json' })
-            const url = URL.createObjectURL(blob)
-            const a = document.createElement('a')
-            a.href = url
-            a.download = `recording-${Date.now()}.json`
-            document.body.appendChild(a)
-            a.click()
-            document.body.removeChild(a)
-            URL.revokeObjectURL(url)
-        });
+            const a = Object.assign(document.createElement('a'), {
+                href: URL.createObjectURL(blob), download: `recording-${Date.now()}.json`,
+            })
+            document.body.appendChild(a); a.click(); document.body.removeChild(a)
+        })
 
-        // Frame handling
         const onFrame = ({ data }: { data: string }) => {
             const img = new Image()
             img.onload = () => {
-                const canvas = canvasRef.current
-                if (canvas) {
-                    const ctx = canvas.getContext('2d')
-                    if (ctx) {
-                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-                    }
-                }
+                const ctx = canvasRef.current?.getContext('2d')
+                if (ctx && canvasRef.current) ctx.drawImage(img, 0, 0, canvasRef.current.width, canvasRef.current.height)
             }
             img.src = `data:image/jpeg;base64,${data}`
+            if (justNavigatedRef.current) { justNavigatedRef.current = false; stopLoading() }
         }
-
-        newSocket.on('frame', onFrame)
+        s.on('frame', onFrame)
 
         return () => {
-            newSocket.off('frame', onFrame)
-            newSocket.disconnect()
+            s.off('frame', onFrame); s.disconnect()
+            if (loadTimerRef.current) clearInterval(loadTimerRef.current)
         }
-    }, [])
+    }, [stopLoading])
 
+    // Countdown ticker
     useEffect(() => {
-        let interval: ReturnType<typeof setInterval>;
-        if (replayStatus?.state === 'waiting' && countdown > 0) {
-            interval = setInterval(() => {
-                setCountdown((prev) => Math.max(0, prev - 0.1));
-            }, 100);
+        if (replayStatus?.state !== 'waiting' || countdown <= 0) return
+        const t = setInterval(() => setCountdown(p => Math.max(0, p - 0.1)), 100)
+        return () => clearInterval(t)
+    }, [replayStatus, countdown])
+
+    // ── DevTools drag-to-resize — same pattern as GlobalSettingsDrawer ────────
+    const onDevDragStart = (e: React.MouseEvent) => {
+        devDragRef.current = { startY: e.clientY, startH: devHeight }
+        const onMove = (mv: MouseEvent) => {
+            if (!devDragRef.current) return
+            // pulling UP (negative delta clientY) increases height
+            const delta = devDragRef.current.startY - mv.clientY
+            setDevHeight(Math.min(600, Math.max(140, devDragRef.current.startH + delta)))
         }
-        return () => clearInterval(interval);
-    }, [replayStatus, countdown]);
-
-    const handleNavigate = () => {
-        socket?.emit('navigate', url)
+        const onUp = () => {
+            devDragRef.current = null
+            window.removeEventListener('mousemove', onMove)
+            window.removeEventListener('mouseup', onUp)
+        }
+        window.addEventListener('mousemove', onMove)
+        window.addEventListener('mouseup', onUp)
     }
 
-    const handleDownloadRecording = () => {
-        socket?.emit('get_recording');
-    }
+    // ── Canvas interaction ────────────────────────────────────────────────────
+    const navigate = () => { startLoading(); socket?.emit('navigate', url) }
+    const commitUrl = () => { setUrl(urlDraft); startLoading(); socket?.emit('navigate', urlDraft); setEditingUrl(false) }
 
-    const handleBack = () => {
-        socket?.emit('go_back');
-    }
-
-    const handleForward = () => {
-        socket?.emit('go_forward');
-    }
-
-    const handleReplay = () => {
-        socket?.emit('replay');
-    }
-
-    const handleInteraction = (
-        type: string,
-        e: React.MouseEvent<Element> | React.KeyboardEvent<Element> | React.WheelEvent<Element>
-    ) => {
-        const canvas = canvasRef.current
-        if (!canvas) return
-
+    const interact = (type: string, e: React.MouseEvent | React.KeyboardEvent | React.WheelEvent) => {
+        const canvas = canvasRef.current; if (!canvas) return
         const rect = canvas.getBoundingClientRect()
-        const scaleX = canvas.width / rect.width
-        const scaleY = canvas.height / rect.height
-
         const payload: Record<string, unknown> = { type }
-
         if (type.startsWith('mouse') || type === 'wheel') {
-            const me = e as React.MouseEvent;
-            payload.x = (me.clientX - rect.left) * scaleX
-            payload.y = (me.clientY - rect.top) * scaleY
+            const me = e as React.MouseEvent
+            payload.x = (me.clientX - rect.left) * (canvas.width / rect.width)
+            payload.y = (me.clientY - rect.top)  * (canvas.height / rect.height)
         }
-
-        if (type === 'wheel') {
-            const we = e as React.WheelEvent;
-            payload.deltaX = we.deltaX;
-            payload.deltaY = we.deltaY;
-        }
-
-        if (type.startsWith('key')) {
-            const ke = e as React.KeyboardEvent;
-            payload.key = ke.key
-            payload.char = ke.key;
-        }
-
+        if (type === 'wheel') { const we = e as React.WheelEvent; payload.deltaX = we.deltaX; payload.deltaY = we.deltaY }
+        if (type.startsWith('key')) { const ke = e as React.KeyboardEvent; payload.key = ke.key; payload.char = ke.key }
         socket?.emit('interaction', payload)
     }
 
+    const takeScreenshot = () => {
+        const canvas = canvasRef.current; if (!canvas) return
+        const a = Object.assign(document.createElement('a'), {
+            href: canvas.toDataURL('image/png'), download: `screenshot-${Date.now()}.png`,
+        })
+        document.body.appendChild(a); a.click(); document.body.removeChild(a)
+    }
+
     return (
-        <TooltipProvider>
-            <div className="flex flex-col h-full w-full bg-slate-50 text-foreground overflow-hidden selection:bg-primary/20">
-                {/* Header / Toolbar */}
-                <div className="flex flex-col border-b bg-white/80 backdrop-blur-sm z-10 p-2 gap-2 shadow-sm">
-                    {/* Top Status Bar */}
-                    <div className="flex items-center justify-between px-2 text-xs text-muted-foreground">
-                        <div className="flex items-center gap-2">
-                            <span className="font-semibold text-foreground flex items-center gap-2">
-                                <Globe className="w-3.5 h-3.5" /> Browser Streamer
-                            </span>
-                            <Separator orientation="vertical" className="h-3" />
-                            <span className={cn(
-                                "flex items-center gap-1.5 transition-colors duration-300",
-                                isConnected ? "text-emerald-500" : "text-destructive"
-                            )}>
-                                {isConnected ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-                                {isConnected ? 'Connected' : 'Disconnected'}
-                            </span>
-                        </div>
+        <div className="flex flex-col h-full w-full overflow-hidden bg-muted">
+
+            {/* ── Toolbar ── */}
+            <div className="shrink-0 flex flex-col bg-background border-b border-border">
+
+                {/* Top bar: title + status */}
+                <div className="flex items-center justify-between px-4 py-2 border-b border-border">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <Globe size={14} className="text-muted-foreground shrink-0" strokeWidth={2} />
+                        <span className="text-[13px] font-bold text-foreground shrink-0">Browser</span>
+                        {pageTitle && (
+                            <>
+                                <span className="text-muted-foreground/40 text-[12px] shrink-0">—</span>
+                                <span className="text-[12px] text-muted-foreground truncate">{pageTitle}</span>
+                            </>
+                        )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
                         {replayStatus && (
-                            <div className={cn(
-                                "flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium animate-in fade-in slide-in-from-top-2",
-                                replayStatus.state === 'waiting' ? "bg-amber-500/10 text-amber-500" : "bg-emerald-500/10 text-emerald-500"
-                            )}>
-                                <span>{replayStatus.message}</span>
-                                {replayStatus.state === 'waiting' && <span className="tabular-nums">({countdown.toFixed(1)}s)</span>}
+                            <div
+                                className={cn('flex items-center gap-2 px-3 py-1 text-[11px] font-medium',
+                                    replayStatus.state === 'waiting' ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'
+                                )}
+                                style={{ borderRadius: 6 }}
+                            >
+                                {replayStatus.message}
+                                {replayStatus.state === 'waiting' && (
+                                    <span className="tabular-nums opacity-70">({countdown.toFixed(1)}s)</span>
+                                )}
                             </div>
                         )}
-                        <div className="flex items-center gap-2">
-                            <span className="text-[10px] uppercase font-bold tracking-wider opacity-50">Remote Session</span>
-                        </div>
-                    </div>
-
-                    {/* Navigation Bar */}
-                    <div className="flex items-center gap-2 px-1">
-                        <div className="flex items-center gap-1">
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button variant="ghost" size="icon" onClick={handleBack} disabled={!isConnected} className="h-8 w-8 hover:bg-slate-100">
-                                        <ArrowLeft className="w-4 h-4" />
-                                        <span className="sr-only">Back</span>
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>Back</TooltipContent>
-                            </Tooltip>
-
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button variant="ghost" size="icon" onClick={handleForward} disabled={!isConnected} className="h-8 w-8 hover:bg-slate-100">
-                                        <ArrowRight className="w-4 h-4" />
-                                        <span className="sr-only">Forward</span>
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>Forward</TooltipContent>
-                            </Tooltip>
-
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button variant="ghost" size="icon" onClick={handleReplay} disabled={!isConnected} className="h-8 w-8 hover:text-primary hover:bg-slate-100">
-                                        <RotateCcw className="w-4 h-4" />
-                                        <span className="sr-only">Replay</span>
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>Replay Last Action</TooltipContent>
-                            </Tooltip>
-                        </div>
-
-                        {/* URL Bar */}
-                        <div className="flex-1 flex items-center gap-2 relative max-w-3xl mx-auto w-full">
-                            <div className="relative w-full group">
-                                <div className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-foreground transition-colors">
-                                    <Link className="w-4 h-4" />
-                                </div>
-                                <Input
-                                    type="text"
-                                    value={url}
-                                    onChange={(e) => setUrl(e.target.value)}
-                                    placeholder="Enter URL..."
-                                    className="pl-9 pr-12 h-9 bg-slate-100/50 border-transparent shadow-inner focus-visible:bg-white focus-visible:border-ring transition-all"
-                                    onKeyDown={(e) => {
-                                        e.stopPropagation();
-                                        if (e.key === 'Enter') handleNavigate()
-                                    }}
-                                />
-                                <div className="absolute right-1 top-1/2 -translate-y-1/2">
-                                    <Button
-                                        size="sm"
-                                        variant="secondary"
-                                        className="h-7 px-3 text-xs bg-white shadow-sm hover:bg-slate-50"
-                                        onClick={handleNavigate}
-                                    >
-                                        Go
-                                    </Button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="flex items-center gap-1">
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button variant="outline" size="sm" onClick={handleDownloadRecording} className="h-8 gap-2 text-xs bg-white hover:bg-slate-50">
-                                        <Download className="w-3.5 h-3.5" />
-                                        Recording
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>Download Session Recording</TooltipContent>
-                            </Tooltip>
-                        </div>
+                        <ConnBadge connected={isConnected} />
                     </div>
                 </div>
 
-                {/* Main Content */}
-                <main className="flex-1 flex items-center justify-center p-4 bg-slate-100/50 overflow-hidden relative"
-                    onKeyDown={(e) => handleInteraction('keydown', e)}
-                    onKeyUp={(e) => handleInteraction('keyup', e)}
-                    tabIndex={0}
-                    onFocus={() => setIsFocused(true)}
-                    onBlur={() => setIsFocused(false)}
-                    style={{ outline: 'none' }}
-                >
-                    <div className="relative w-full max-w-6xl aspect-video shadow-2xl rounded-lg overflow-hidden border border-border/40 group bg-white">
-                        {!isFocused && (
-                            <div className="absolute top-4 left-1/2 -translate-x-1/2 px-4 py-2 bg-white/90 backdrop-blur text-xs font-medium rounded-full border border-border/50 text-muted-foreground pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity z-20 shadow-sm">
-                                Click to focus and interact
-                            </div>
-                        )}
-
-                        <canvas
-                            ref={canvasRef}
-                            width={1280}
-                            height={720}
-                            className="w-full h-full object-contain bg-white cursor-default"
-                            onMouseMove={(e) => handleInteraction('mousemove', e)}
-                            onMouseDown={(e) => handleInteraction('mousedown', e)}
-                            onMouseUp={(e) => handleInteraction('mouseup', e)}
-                            onWheel={(e) => handleInteraction('wheel', e)}
-                        />
+                {/* Nav bar */}
+                <div className="flex items-center gap-2 px-3 py-2">
+                    <div className="flex items-center gap-0.5">
+                        <NavBtn icon={ArrowLeft}  onClick={() => { startLoading(); socket?.emit('go_back')    }} disabled={!isConnected} title="Back" />
+                        <NavBtn icon={ArrowRight} onClick={() => { startLoading(); socket?.emit('go_forward') }} disabled={!isConnected} title="Forward" />
+                        <NavBtn icon={RotateCcw}  onClick={() => navigate()}                                    disabled={!isConnected} title="Reload" />
                     </div>
-                </main>
+
+                    {/* URL bar */}
+                    <div className="flex-1 relative">
+                        {editingUrl ? (
+                            <div className="flex items-center gap-2 h-8 px-3 border border-brand/20 bg-background ring-2 ring-brand/10" style={{ borderRadius: 6 }}>
+                                <Search size={12} className="text-muted-foreground shrink-0" />
+                                <input
+                                    value={urlDraft} autoFocus
+                                    onChange={e => setUrlDraft(e.target.value)}
+                                    onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') commitUrl(); if (e.key === 'Escape') setEditingUrl(false) }}
+                                    onBlur={commitUrl}
+                                    className="flex-1 text-[12.5px] text-foreground bg-transparent outline-none"
+                                />
+                                <button onClick={() => setEditingUrl(false)} className="text-muted-foreground hover:text-foreground"><X size={12} /></button>
+                            </div>
+                        ) : (
+                            <button
+                                onClick={() => { setUrlDraft(url); setEditingUrl(true) }}
+                                className="flex items-center gap-2 w-full h-8 px-3 text-left transition-all hover:bg-secondary border border-border bg-secondary/60"
+                                style={{ borderRadius: 6 }}
+                            >
+                                <Search size={12} className="text-muted-foreground shrink-0" />
+                                <span className="text-[12.5px] text-muted-foreground truncate flex-1">{url}</span>
+                            </button>
+                        )}
+                    </div>
+
+                    <button onClick={takeScreenshot} disabled={!isConnected} title="Screenshot"
+                        className="flex items-center gap-1.5 px-2.5 h-7 text-[11.5px] font-medium text-muted-foreground border border-border hover:bg-secondary disabled:opacity-30 transition-all" style={{ borderRadius: 6 }}>
+                        <Camera size={12} strokeWidth={2} /> Screenshot
+                    </button>
+
+                    <button onClick={() => socket?.emit('get_recording')} title="Export recording"
+                        className="flex items-center gap-1.5 px-2.5 h-7 text-[11.5px] font-medium text-muted-foreground border border-border hover:bg-secondary transition-all" style={{ borderRadius: 6 }}>
+                        <Download size={12} strokeWidth={2} /> Export
+                    </button>
+
+                    <NavBtn icon={Maximize2} onClick={() => canvasRef.current?.requestFullscreen?.()} disabled={!isConnected} title="Fullscreen" />
+
+                    {/* DevTools toggle */}
+                    <button
+                        onClick={() => setDevOpen(v => !v)}
+                        className={cn(
+                            'flex items-center gap-1.5 px-2.5 h-7 text-[11.5px] font-medium border transition-all',
+                            devOpen
+                                ? 'bg-zinc-900 text-white border-zinc-700'
+                                : 'text-muted-foreground border-border hover:bg-secondary',
+                        )}
+                        style={{ borderRadius: 6 }}
+                    >
+                        <Terminal size={12} strokeWidth={2} />
+                        DevTools
+                        {errorCount > 0 && !devOpen && (
+                            <span className="ml-0.5 px-1 py-0.5 text-[9px] font-bold rounded bg-red-100 text-red-600">{errorCount}</span>
+                        )}
+                        {devOpen ? <ChevronDown size={11} /> : <ChevronUp size={11} />}
+                    </button>
+                </div>
             </div>
-        </TooltipProvider>
+
+            {/* ── Canvas area ── */}
+            <div
+                className="flex-1 flex flex-col overflow-hidden relative min-h-0"
+                onKeyDown={e => interact('keydown', e)}
+                onKeyUp={e => interact('keyup', e)}
+                tabIndex={0}
+                onFocus={() => setIsFocused(true)}
+                onBlur={() => setIsFocused(false)}
+                style={{ outline: 'none' }}
+            >
+                <LoadingBar progress={loadProgress} visible={isLoading} />
+
+                {!isFocused && isConnected && (
+                    <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+                        <div className="px-3 py-1.5 text-[11px] font-medium text-muted-foreground bg-background/90 border border-border shadow-sm" style={{ borderRadius: 6 }}>
+                            Click to interact
+                        </div>
+                    </div>
+                )}
+
+                {/* Canvas */}
+                <div className="flex-1 relative overflow-hidden bg-muted min-h-0">
+                    {!isConnected && (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 pointer-events-none">
+                            <div className="flex items-center justify-center bg-secondary" style={{ width: 48, height: 48, borderRadius: 12 }}>
+                                <Globe size={22} className="text-muted-foreground" strokeWidth={1.5} />
+                            </div>
+                            <p className="text-[12px] text-muted-foreground font-medium">Waiting for browser connection…</p>
+                        </div>
+                    )}
+                    <canvas
+                        ref={canvasRef} width={1280} height={720}
+                        className="w-full h-full object-contain cursor-default"
+                        onMouseMove={e => interact('mousemove', e)}
+                        onMouseDown={e => interact('mousedown', e)}
+                        onMouseUp={e => interact('mouseup', e)}
+                        onWheel={e => interact('wheel', e)}
+                    />
+                </div>
+
+                {/* ── DevTools panel — smooth height transition ── */}
+                <div
+                    className="shrink-0 flex flex-col overflow-hidden"
+                    style={{
+                        height: devOpen ? devHeight : 0,
+                        transition: devDragRef.current ? 'none' : 'height 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                    }}
+                >
+                    {/* Drag handle — looks like GlobalSettingsDrawer */}
+                    <div
+                        onMouseDown={onDevDragStart}
+                        className="shrink-0 flex items-center justify-center cursor-row-resize select-none bg-white border-t border-zinc-200"
+                        style={{ height: 16, paddingTop: 4 }}
+                    >
+                        <div style={{ width: 36, height: 4, borderRadius: 99, background: '#e4e4e7' }} />
+                    </div>
+
+                    <DevToolsPanel
+                        logs={logs}
+                        network={network}
+                        onClearLogs={() => setLogs([])}
+                        onClearNetwork={() => setNetwork([])}
+                    />
+                </div>
+            </div>
+        </div>
     )
 }

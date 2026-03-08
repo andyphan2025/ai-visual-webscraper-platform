@@ -1,9 +1,24 @@
-import { useNavigate } from 'react-router-dom'
-import { Zap } from 'lucide-react'
 import { useState, useEffect } from 'react'
+import { APP_NAME } from '../lib/config'
 
-export default function Navbar() {
-    const navigate = useNavigate()
+/** Simple 'C' lettermark — bold white letter inside a brand square */
+function Logo({ size = 28 }: { size?: number }) {
+    return (
+        <div
+            className="bg-brand flex items-center justify-center shrink-0"
+            style={{ width: size, height: size, borderRadius: 6 }}
+        >
+            <span
+                className="text-primary-foreground"
+                style={{ fontWeight: 900, fontSize: size * 0.6, lineHeight: 1, letterSpacing: '-0.03em' }}
+            >
+                C
+            </span>
+        </div>
+    )
+}
+
+export default function Navbar({ onLogin, onSignup }: { onLogin?: () => void; onSignup?: () => void }) {
     const [scrolled, setScrolled] = useState(false)
 
     useEffect(() => {
@@ -18,21 +33,19 @@ export default function Navbar() {
     return (
         <nav className={`fixed top-0 inset-x-0 z-50 flex items-center justify-between px-8 h-14 transition-all duration-300 ${
             scrolled
-                ? 'bg-surface/80 backdrop-blur-md border-b border-zinc-200/70 shadow-sm'
+                ? 'bg-background/90 backdrop-blur-md border-b border-border shadow-sm'
                 : 'bg-transparent'
         }`}>
             {/* Logo */}
             <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="flex items-center gap-2 cursor-pointer">
-                <div className="w-7 h-7 rounded-lg bg-brand flex items-center justify-center">
-                    <Zap className="w-3.5 h-3.5 text-white fill-white" />
-                </div>
+                <Logo size={28} />
                 <span className="font-bold text-[17px] tracking-tight text-brand">
-                    scrapeai<span className="text-zinc-300">.</span>
+                    {APP_NAME}
                 </span>
             </button>
 
             {/* Nav links */}
-            <div className="hidden md:flex items-center gap-6 text-[13px] font-medium text-zinc-500">
+            <div className="hidden md:flex items-center gap-6 text-[13px] font-medium text-muted-foreground">
                 {[
                     { label: 'Features', id: 'features' },
                     { label: 'Pricing',  id: 'pricing'  },
@@ -52,14 +65,14 @@ export default function Navbar() {
             {/* Auth */}
             <div className="flex items-center gap-2">
                 <button
-                    onClick={() => navigate('/app')}
-                    className="text-[13px] font-medium text-zinc-500 px-3.5 py-1.5 rounded-lg hover:text-brand transition-colors duration-150"
+                    onClick={onLogin}
+                    className="text-[13px] font-medium text-muted-foreground px-3.5 py-1.5 rounded-[6px] hover:text-brand transition-colors duration-150"
                 >
                     Log in
                 </button>
                 <button
-                    onClick={() => navigate('/app')}
-                    className="text-[13px] font-semibold text-white bg-brand px-4 py-1.5 rounded-lg shadow-sm hover:opacity-80 transition-all duration-150"
+                    onClick={onSignup}
+                    className="text-[13px] font-semibold text-primary-foreground bg-brand px-4 py-1.5 rounded-[6px] shadow-sm hover:bg-brand-hover transition-all duration-150"
                 >
                     Sign up free
                 </button>

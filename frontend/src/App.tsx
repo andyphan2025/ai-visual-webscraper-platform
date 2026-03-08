@@ -1,7 +1,7 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import './index.css'
 import LandingPage from './components/LandingPage'
-import SessionPage from './SessionPage'
+import SessionPage from './components/SessionPage'
 
 function App() {
     return (

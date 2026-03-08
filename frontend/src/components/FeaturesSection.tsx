@@ -8,7 +8,7 @@ const ease = [0.22, 1, 0.36, 1] as const
 
 function Circles({ color }: { color: string }) {
     return (
-        <div className="absolute bottom-0 right-0 w-40 h-40 pointer-events-none overflow-hidden rounded-br-2xl">
+        <div className="absolute bottom-0 right-0 w-40 h-40 pointer-events-none overflow-hidden rounded-br-[6px]">
             {[80, 55, 30].map((size, i) => (
                 <div
                     key={i}
@@ -95,7 +95,7 @@ const CARDS = [
 
 export default function FeaturesSection() {
     return (
-        <section className="bg-surface py-20 px-6" id="features">
+        <section className="bg-surface py-24 px-6 border-t border-zinc-100" id="features">
             <div className="max-w-5xl mx-auto">
 
                 {/* Header */}
@@ -123,7 +123,7 @@ export default function FeaturesSection() {
                     {CARDS.map((card, i) => (
                         <motion.div
                             key={card.tag}
-                            className="relative rounded-2xl p-7 flex flex-col gap-3 overflow-hidden min-h-[220px]"
+                            className="relative rounded-[6px] p-7 flex flex-col gap-3 overflow-hidden min-h-[220px]"
                             style={{ backgroundColor: card.bg }}
                             initial={{ opacity: 0, y: 20 }}
                             whileInView={{ opacity: 1, y: 0 }}
@@ -136,7 +136,7 @@ export default function FeaturesSection() {
 
                             {/* Icon + Tag */}
                             <div className="flex items-center gap-2 self-start">
-                                <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ backgroundColor: card.shapeColor + '20' }}>
+                                <div className="w-8 h-8 rounded-[6px] flex items-center justify-center" style={{ backgroundColor: card.shapeColor + '20' }}>
                                     <card.icon className="w-4 h-4" style={{ color: card.shapeColor }} />
                                 </div>
                                 <div className="flex items-center gap-1.5">
