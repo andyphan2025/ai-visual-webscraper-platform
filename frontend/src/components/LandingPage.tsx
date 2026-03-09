@@ -6,6 +6,7 @@ import Footer from './Footer'
 import AuthModal from './AuthModal'
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
+import { Button } from '@/ui/button'
 
 const ease = [0.22, 1, 0.36, 1] as const
 
@@ -198,16 +199,16 @@ export default function LandingPage() {
                                 className="flex-1 bg-transparent text-[15px] text-foreground placeholder:text-muted-foreground outline-none"
                                 onKeyDown={e => { if (e.key === 'Enter' && inputValue.trim()) openSignup() }}
                             />
-                            <button
+                            <Button
                                 onClick={() => inputValue.trim() && openSignup()}
-                                className="flex items-center gap-2 px-4 py-2.5 rounded-[6px] bg-brand hover:bg-brand-hover text-primary-foreground font-semibold text-[13px] transition-colors shrink-0 disabled:opacity-30"
                                 disabled={!inputValue.trim()}
+                                className="flex items-center gap-2 px-4 py-2.5 rounded-[6px] bg-brand hover:bg-brand-hover text-primary-foreground font-semibold text-[13px] shrink-0 h-auto disabled:opacity-30"
                             >
                                 Run
                                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 10.5L12 3m0 0l7.5 7.5M12 3v18" />
                                 </svg>
-                            </button>
+                            </Button>
                         </div>
                         <p className="text-center text-[12px] text-muted-foreground mt-3">
                             Free to start · No credit card required

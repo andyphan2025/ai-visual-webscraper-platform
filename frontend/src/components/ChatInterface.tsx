@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowUp, MonitorPlay, Loader2 } from 'lucide-react'
+import { Button } from '@/ui/button'
 
 interface Message {
     id: number
@@ -180,10 +181,10 @@ export function ChatInterface() {
                     />
 
                     <div className="flex items-center gap-1 shrink-0">
-                        <button
+                        <Button
                             onClick={isTyping ? () => setIsTyping(false) : handleSend}
                             disabled={!isTyping && !input.trim()}
-                            className="flex items-center justify-center w-8 h-8 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                            className="flex items-center justify-center w-8 h-8 p-0 disabled:opacity-40 disabled:cursor-not-allowed"
                             style={{
                                 borderRadius: 6,
                                 background: isTyping ? 'var(--color-brand)' : input.trim() ? 'var(--color-brand)' : 'var(--color-secondary)',
@@ -194,7 +195,7 @@ export function ChatInterface() {
                                 ? <Loader2 size={14} color="var(--color-primary-foreground)" strokeWidth={2.5} className="animate-spin" />
                                 : <ArrowUp size={14} color={input.trim() ? 'var(--color-primary-foreground)' : 'var(--color-muted-foreground)'} strokeWidth={2.5} />
                             }
-                        </button>
+                        </Button>
                     </div>
                 </div>
                 <p className="text-center text-[10px] text-muted-foreground mt-2">

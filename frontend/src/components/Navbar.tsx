@@ -1,22 +1,7 @@
 import { useState, useEffect } from 'react'
-import { APP_NAME } from '../lib/config'
+import { Logo } from './Logo'
+import { Button } from '@/ui/button'
 
-/** Simple 'C' lettermark — bold white letter inside a brand square */
-function Logo({ size = 28 }: { size?: number }) {
-    return (
-        <div
-            className="bg-brand flex items-center justify-center shrink-0"
-            style={{ width: size, height: size, borderRadius: 6 }}
-        >
-            <span
-                className="text-primary-foreground"
-                style={{ fontWeight: 900, fontSize: size * 0.6, lineHeight: 1, letterSpacing: '-0.03em' }}
-            >
-                C
-            </span>
-        </div>
-    )
-}
 
 export default function Navbar({ onLogin, onSignup }: { onLogin?: () => void; onSignup?: () => void }) {
     const [scrolled, setScrolled] = useState(false)
@@ -37,12 +22,7 @@ export default function Navbar({ onLogin, onSignup }: { onLogin?: () => void; on
                 : 'bg-transparent'
         }`}>
             {/* Logo */}
-            <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="flex items-center gap-2 cursor-pointer">
-                <Logo size={28} />
-                <span className="font-bold text-[17px] tracking-tight text-brand">
-                    {APP_NAME}
-                </span>
-            </button>
+            <Logo size={28} showName nameSizePx={17} />
 
             {/* Nav links */}
             <div className="hidden md:flex items-center gap-6 text-[13px] font-medium text-muted-foreground">
@@ -51,31 +31,36 @@ export default function Navbar({ onLogin, onSignup }: { onLogin?: () => void; on
                     { label: 'Pricing',  id: 'pricing'  },
                     { label: 'FAQ',      id: 'faq'      },
                 ].map(({ label, id }) => (
-                    <button
+                    <Button
                         key={id}
+                        variant="ghost"
+                        size="sm"
                         onClick={() => scrollTo(id)}
-                        className="hover:text-brand transition-colors duration-150 cursor-pointer bg-transparent border-none p-0"
+                        className="px-0 h-auto font-normal hover:text-brand hover:bg-transparent transition-colors duration-150"
                     >
                         {label}
-                    </button>
+                    </Button>
                 ))}
                 <a href="#" className="hover:text-brand transition-colors duration-150">Docs</a>
             </div>
 
             {/* Auth */}
             <div className="flex items-center gap-2">
-                <button
+                <Button
+                    variant="ghost"
+                    size="sm"
                     onClick={onLogin}
-                    className="text-[13px] font-medium text-muted-foreground px-3.5 py-1.5 rounded-[6px] hover:text-brand transition-colors duration-150"
+                    className="text-[13px] font-medium text-muted-foreground hover:text-brand hover:bg-transparent px-3.5"
                 >
                     Log in
-                </button>
-                <button
+                </Button>
+                <Button
                     onClick={onSignup}
-                    className="text-[13px] font-semibold text-primary-foreground bg-brand px-4 py-1.5 rounded-[6px] shadow-sm hover:bg-brand-hover transition-all duration-150"
+                    size="sm"
+                    className="text-[13px] font-semibold bg-brand text-primary-foreground hover:bg-brand-hover px-4 rounded-[6px]"
                 >
                     Sign up free
-                </button>
+                </Button>
             </div>
         </nav>
     )

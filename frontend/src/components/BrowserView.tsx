@@ -1,30 +1,34 @@
-import { useRef, useState, useEffect, useCallback } from 'react'
-import io, { Socket } from 'socket.io-client'
-import {
-    ArrowLeft, ArrowRight, RotateCcw, Globe,
-    Wifi, WifiOff, Download, X, Search,
-    Camera, Maximize2, Terminal, ChevronDown, ChevronUp,
-} from 'lucide-react'
+import { useState, useRef, useCallback, useEffect } from 'react'
+import { io, Socket } from 'socket.io-client'
+import { env } from '@/env'
 import { cn } from '@/lib/utils'
+import {
+    ArrowLeft, ArrowRight, RotateCcw, Search, Camera, Download,
+    Maximize2, X, ChevronDown, ChevronUp, Wifi, WifiOff, Globe, Terminal,
+} from 'lucide-react'
 import { DevToolsPanel, type ConsoleEntry, type NetworkEntry, type LogLevel } from './DevToolsPanel'
+import { Button } from '@/ui/button'
 
 interface ReplayStatus { state: string; message: string; duration?: number }
 
 // ─── Nav button ───────────────────────────────────────────────────────────────
+
+// ─── Nav button uses Button with ghost + icon variant ─────────────────────────
 function NavBtn({
-    icon: Icon, onClick, disabled, title,
-}: { icon: React.ElementType; onClick?: () => void; disabled?: boolean; title?: string }) {
+    icon: Icon, onClick, disabled, title, className,
+}: { icon: React.ElementType; onClick?: () => void; disabled?: boolean; title?: string; className?: string }) {
     return (
-        <button
-            onClick={onClick} disabled={disabled} title={title}
-            className={cn(
-                'flex items-center justify-center transition-all duration-100 w-7 h-7',
-                disabled ? 'opacity-30 cursor-not-allowed' : 'hover:bg-secondary active:bg-muted cursor-pointer',
-            )}
+        <Button
+            variant="ghost"
+            size="icon"
+            onClick={onClick}
+            disabled={disabled}
+            title={title}
+            className={cn('w-7 h-7 text-muted-foreground', className)}
             style={{ borderRadius: 6 }}
         >
-            <Icon size={15} className="text-muted-foreground" strokeWidth={2} />
-        </button>
+            <Icon size={15} strokeWidth={2} />
+        </Button>
     )
 }
 
@@ -34,9 +38,12 @@ function ConnBadge({ connected }: { connected: boolean }) {
         <div
             className={cn(
                 'flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider',
-                connected ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-500',
             )}
-            style={{ borderRadius: 6 }}
+            style={{
+                borderRadius: 6,
+                background: connected ? 'var(--color-status-live-bg)' : 'var(--color-status-error-bg)',
+                color: connected ? 'var(--color-status-live)' : 'var(--color-status-error)',
+            }}
         >
             {connected ? <Wifi size={11} strokeWidth={2.5} /> : <WifiOff size={11} strokeWidth={2.5} />}
             {connected ? 'Live' : 'Offline'}
@@ -84,6 +91,7 @@ export function BrowserView() {
     // DevTools
     const [devOpen, setDevOpen] = useState(false)
     const [devHeight, setDevHeight] = useState(240)
+    const [isDraggingDev, setIsDraggingDev] = useState(false)
     const devDragRef = useRef<{ startY: number; startH: number } | null>(null)
     const [logs, setLogs] = useState<ConsoleEntry[]>([])
     const [network, setNetwork] = useState<NetworkEntry[]>([])
@@ -112,8 +120,10 @@ export function BrowserView() {
 
     // ── Socket setup ─────────────────────────────────────────────────────────
     useEffect(() => {
-        const s = io('http://localhost:3000', { transports: ['websocket'] })
-        socketRef.current = s; setSocket(s)
+        const s = io(env.VITE_WS_URL, { transports: ['websocket'] })
+        socketRef.current = s
+        // Defer state update to keep effect body free of synchronous setState
+        setTimeout(() => setSocket(s), 0)
         s.on('connect',    () => setIsConnected(true))
         s.on('disconnect', () => setIsConnected(false))
         s.on('page_title', (title: string) => setPageTitle(title))
@@ -173,14 +183,15 @@ export function BrowserView() {
     // ── DevTools drag-to-resize — same pattern as GlobalSettingsDrawer ────────
     const onDevDragStart = (e: React.MouseEvent) => {
         devDragRef.current = { startY: e.clientY, startH: devHeight }
+        setIsDraggingDev(true)
         const onMove = (mv: MouseEvent) => {
             if (!devDragRef.current) return
-            // pulling UP (negative delta clientY) increases height
             const delta = devDragRef.current.startY - mv.clientY
             setDevHeight(Math.min(600, Math.max(140, devDragRef.current.startH + delta)))
         }
         const onUp = () => {
             devDragRef.current = null
+            setIsDraggingDev(false)
             window.removeEventListener('mousemove', onMove)
             window.removeEventListener('mouseup', onUp)
         }
@@ -235,10 +246,12 @@ export function BrowserView() {
                     <div className="flex items-center gap-2 shrink-0">
                         {replayStatus && (
                             <div
-                                className={cn('flex items-center gap-2 px-3 py-1 text-[11px] font-medium',
-                                    replayStatus.state === 'waiting' ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'
-                                )}
-                                style={{ borderRadius: 6 }}
+                                className={cn('flex items-center gap-2 px-3 py-1 text-[11px] font-medium')}
+                                style={{
+                                    borderRadius: 6,
+                                    background: replayStatus.state === 'waiting' ? 'var(--color-status-warn-bg)' : 'var(--color-status-live-bg)',
+                                    color: replayStatus.state === 'waiting' ? 'var(--color-status-warn)' : 'var(--color-status-live)',
+                                }}
                             >
                                 {replayStatus.message}
                                 {replayStatus.state === 'waiting' && (
@@ -270,7 +283,9 @@ export function BrowserView() {
                                     onBlur={commitUrl}
                                     className="flex-1 text-[12.5px] text-foreground bg-transparent outline-none"
                                 />
-                                <button onClick={() => setEditingUrl(false)} className="text-muted-foreground hover:text-foreground"><X size={12} /></button>
+                                <Button variant="ghost" size="icon" onClick={() => setEditingUrl(false)} className="w-5 h-5 text-muted-foreground hover:text-foreground p-0">
+                                    <X size={12} />
+                                </Button>
                             </div>
                         ) : (
                             <button
@@ -284,15 +299,26 @@ export function BrowserView() {
                         )}
                     </div>
 
-                    <button onClick={takeScreenshot} disabled={!isConnected} title="Screenshot"
-                        className="flex items-center gap-1.5 px-2.5 h-7 text-[11.5px] font-medium text-muted-foreground border border-border hover:bg-secondary disabled:opacity-30 transition-all" style={{ borderRadius: 6 }}>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={takeScreenshot}
+                        disabled={!isConnected}
+                        title="Screenshot"
+                        className="flex items-center gap-1.5 h-7 px-2.5 text-[11.5px] font-medium text-muted-foreground disabled:opacity-30"
+                    >
                         <Camera size={12} strokeWidth={2} /> Screenshot
-                    </button>
+                    </Button>
 
-                    <button onClick={() => socket?.emit('get_recording')} title="Export recording"
-                        className="flex items-center gap-1.5 px-2.5 h-7 text-[11.5px] font-medium text-muted-foreground border border-border hover:bg-secondary transition-all" style={{ borderRadius: 6 }}>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => socket?.emit('get_recording')}
+                        title="Export recording"
+                        className="flex items-center gap-1.5 h-7 px-2.5 text-[11.5px] font-medium text-muted-foreground"
+                    >
                         <Download size={12} strokeWidth={2} /> Export
-                    </button>
+                    </Button>
 
                     <NavBtn icon={Maximize2} onClick={() => canvasRef.current?.requestFullscreen?.()} disabled={!isConnected} title="Fullscreen" />
 
@@ -302,10 +328,13 @@ export function BrowserView() {
                         className={cn(
                             'flex items-center gap-1.5 px-2.5 h-7 text-[11.5px] font-medium border transition-all',
                             devOpen
-                                ? 'bg-zinc-900 text-white border-zinc-700'
+                                ? 'border-transparent text-white'
                                 : 'text-muted-foreground border-border hover:bg-secondary',
                         )}
-                        style={{ borderRadius: 6 }}
+                        style={{
+                            borderRadius: 6,
+                            background: devOpen ? 'var(--color-brand)' : undefined,
+                        }}
                     >
                         <Terminal size={12} strokeWidth={2} />
                         DevTools
@@ -362,16 +391,16 @@ export function BrowserView() {
                     className="shrink-0 flex flex-col overflow-hidden"
                     style={{
                         height: devOpen ? devHeight : 0,
-                        transition: devDragRef.current ? 'none' : 'height 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                        transition: isDraggingDev ? 'none' : 'height 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
                     }}
                 >
-                    {/* Drag handle — looks like GlobalSettingsDrawer */}
+                    {/* Drag handle */}
                     <div
                         onMouseDown={onDevDragStart}
-                        className="shrink-0 flex items-center justify-center cursor-row-resize select-none bg-white border-t border-zinc-200"
+                        className="shrink-0 flex items-center justify-center cursor-row-resize select-none bg-background border-t border-border"
                         style={{ height: 16, paddingTop: 4 }}
                     >
-                        <div style={{ width: 36, height: 4, borderRadius: 99, background: '#e4e4e7' }} />
+                        <div style={{ width: 36, height: 4, borderRadius: 99, background: 'var(--color-drag-handle)' }} />
                     </div>
 
                     <DevToolsPanel

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, X } from 'lucide-react';
+import { Input } from '@/ui/input';
+import { Button } from '@/ui/button';
 
 type AuthView = 'login' | 'signup';
 
@@ -16,25 +18,28 @@ export default function AuthModal({ open, initialView = 'login', onClose }: Auth
     const [mounted, setMounted] = useState(false);
     const emailRef = useRef<HTMLInputElement>(null);
 
-    // Sync initialView when opening
+    // Sync view when modal re-opens with a different initialView
     useEffect(() => {
-        if (open) setView(initialView);
-    }, [open, initialView]);
+        if (open) setView(initialView)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open])
 
     // Handle mount/unmount with animation timing
     useEffect(() => {
         if (open) {
-            setMounted(true);
+            setMounted(true)
+            // Double rAF ensures the browser has painted `mounted` before enabling transition
             const t = requestAnimationFrame(() => {
-                requestAnimationFrame(() => setVisible(true));
-            });
-            return () => cancelAnimationFrame(t);
+                requestAnimationFrame(() => setVisible(true))
+            })
+            return () => cancelAnimationFrame(t)
         } else {
-            setVisible(false);
-            const t = setTimeout(() => setMounted(false), 250);
-            return () => clearTimeout(t);
+            setVisible(false)
+            const t = setTimeout(() => setMounted(false), 250)
+            return () => clearTimeout(t)
         }
-    }, [open]);
+    }, [open])
+
 
     // Focus email on open or view change
     useEffect(() => {
@@ -89,14 +94,16 @@ export default function AuthModal({ open, initialView = 'login', onClose }: Auth
                 className='relative z-10 w-full max-w-[440px] rounded-[6px] border border-border bg-background px-7 py-8 shadow-2xl'
             >
                 {/* Close */}
-                <button
+                <Button
                     type='button'
+                    variant='ghost'
+                    size='icon'
                     onClick={onClose}
                     aria-label='Close'
-                    className='absolute right-4 top-4 rounded-full p-1.5 text-muted-foreground transition hover:bg-secondary hover:text-foreground'
+                    className='absolute right-4 top-4 rounded-full w-8 h-8 text-muted-foreground hover:text-foreground'
                 >
                     <X className='h-4 w-4' />
-                </button>
+                </Button>
 
                 {/* ── LOGIN VIEW ── */}
                 {view === 'login' && (
@@ -111,13 +118,13 @@ export default function AuthModal({ open, initialView = 'login', onClose }: Auth
                                 <label htmlFor='login-email' className='mb-1.5 block text-[13px] font-medium text-foreground'>
                                     Email address
                                 </label>
-                                <input
+                                <Input
                                     ref={emailRef}
                                     id='login-email'
                                     type='email'
                                     autoComplete='email'
                                     placeholder='Enter your email address'
-                                    className='h-11 w-full rounded-[6px] border border-border bg-background px-4 text-[14px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-border'
+                                    className='h-11 text-[14px] focus-visible:ring-brand/20'
                                 />
                             </div>
 
@@ -127,35 +134,41 @@ export default function AuthModal({ open, initialView = 'login', onClose }: Auth
                                     <label htmlFor='login-password' className='text-[13px] font-medium text-foreground'>
                                         Password
                                     </label>
-                                    <button type='button' className='text-[13px] text-muted-foreground transition hover:text-foreground'>
+                                    <Button
+                                        type='button'
+                                        variant='link'
+                                        className='text-[13px] text-muted-foreground h-auto p-0 hover:text-foreground'
+                                    >
                                         Forgot password?
-                                    </button>
+                                    </Button>
                                 </div>
                                 <div className='relative'>
-                                    <input
+                                    <Input
                                         id='login-password'
                                         type={showPassword ? 'text' : 'password'}
                                         autoComplete='current-password'
                                         placeholder='Enter your password'
-                                        className='h-11 w-full rounded-[6px] border border-border bg-background pl-4 pr-11 text-[14px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-border'
+                                        className='h-11 text-[14px] pr-11 focus-visible:ring-brand/20'
                                     />
-                                    <button
+                                    <Button
                                         type='button'
+                                        variant='ghost'
+                                        size='icon'
                                         onClick={() => setShowPassword((v) => !v)}
                                         aria-label={showPassword ? 'Hide password' : 'Show password'}
-                                        className='absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition hover:text-foreground'
+                                        className='absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 text-muted-foreground hover:text-foreground'
                                     >
                                         {showPassword ? <EyeOff className='h-4 w-4' /> : <Eye className='h-4 w-4' />}
-                                    </button>
+                                    </Button>
                                 </div>
                             </div>
 
-                            <button
+                            <Button
                                 type='submit'
-                                className='mt-1 h-11 w-full rounded-[6px] bg-brand text-[14px] font-semibold text-primary-foreground shadow-sm transition hover:bg-brand-hover active:scale-[0.98]'
+                                className='mt-1 h-11 w-full rounded-[6px] bg-brand text-[14px] font-semibold text-primary-foreground hover:bg-brand-hover active:scale-[0.98]'
                             >
                                 Log In
-                            </button>
+                            </Button>
                         </form>
 
                         <Divider />
@@ -164,13 +177,14 @@ export default function AuthModal({ open, initialView = 'login', onClose }: Auth
 
                         <p className='mt-6 text-center text-[13px] text-muted-foreground'>
                             Don&apos;t have an account yet?{' '}
-                            <button
+                            <Button
                                 type='button'
+                                variant='link'
                                 onClick={() => setView('signup')}
-                                className='font-semibold text-foreground underline underline-offset-2 transition hover:text-muted-foreground'
+                                className='font-semibold text-foreground underline underline-offset-2 h-auto p-0 text-[13px]'
                             >
                                 Sign up
-                            </button>
+                            </Button>
                         </p>
                     </>
                 )}
@@ -188,22 +202,22 @@ export default function AuthModal({ open, initialView = 'login', onClose }: Auth
                                 <label htmlFor='signup-email' className='mb-1.5 block text-[13px] font-medium text-foreground'>
                                     Email address
                                 </label>
-                                <input
+                                <Input
                                     ref={emailRef}
                                     id='signup-email'
                                     type='email'
                                     autoComplete='email'
                                     placeholder='Enter your email address'
-                                    className='h-11 w-full rounded-[6px] border border-border bg-background px-4 text-[14px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-border'
+                                    className='h-11 text-[14px] focus-visible:ring-brand/20'
                                 />
                             </div>
 
-                            <button
+                            <Button
                                 type='submit'
-                                className='mt-1 h-11 w-full rounded-[6px] bg-brand text-[14px] font-semibold text-primary-foreground shadow-sm transition hover:bg-brand-hover active:scale-[0.98]'
+                                className='mt-1 h-11 w-full rounded-[6px] bg-brand text-[14px] font-semibold text-primary-foreground hover:bg-brand-hover active:scale-[0.98]'
                             >
                                 Create account
-                            </button>
+                            </Button>
                         </form>
 
                         <Divider />
@@ -233,13 +247,14 @@ export default function AuthModal({ open, initialView = 'login', onClose }: Auth
 
                         <p className='mt-6 text-center text-[13px] text-muted-foreground'>
                             Already have an account?{' '}
-                            <button
+                            <Button
                                 type='button'
+                                variant='link'
                                 onClick={() => setView('login')}
-                                className='font-semibold text-foreground underline underline-offset-2 transition hover:text-muted-foreground'
+                                className='font-semibold text-foreground underline underline-offset-2 h-auto p-0 text-[13px]'
                             >
                                 Log in
-                            </button>
+                            </Button>
                         </p>
                     </>
                 )}
@@ -310,12 +325,13 @@ function SSOButtons() {
 
 function SSOButton({ label, icon }: { label: string; icon: React.ReactNode }) {
     return (
-        <button
+        <Button
             type='button'
-            className='flex h-11 w-full items-center justify-center gap-3 rounded-[6px] border border-border bg-background text-[14px] font-medium text-foreground shadow-sm transition hover:bg-secondary hover:border-border active:scale-[0.98]'
+            variant='outline'
+            className='flex h-11 w-full items-center justify-center gap-3 rounded-[6px] text-[14px] font-medium'
         >
             <span className='flex h-5 w-5 shrink-0 items-center justify-center'>{icon}</span>
             {label}
-        </button>
+        </Button>
     );
 }

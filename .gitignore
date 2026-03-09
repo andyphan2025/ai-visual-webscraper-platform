@@ -112,3 +112,6 @@ dist
 # macOS
 .DS_Store
 **/.DS_Store
+
+# Local AI context files
+AGENTS.md

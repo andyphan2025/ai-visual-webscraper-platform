@@ -4,30 +4,13 @@ import { BrowserView } from './BrowserView'
 import { ChatInterface } from './ChatInterface'
 import { GlobalSettingsDrawer } from './GlobalSettingsDrawer'
 import { NotificationPopover, NOTIFS } from './NotificationPopover'
-import { APP_NAME } from '../lib/config'
+import { Logo } from './Logo'
+import { Button } from '@/ui/button'
+import { cn } from '@/lib/utils'
 import {
     Settings, History, ChevronLeft, ChevronRight,
     Home, HelpCircle, MonitorPlay, Layers, Bell,
 } from 'lucide-react'
-
-
-
-// ─── Inline logo ─────────────────────────────────────────────────────────────
-function Logo({ size = 24 }: { size?: number }) {
-    return (
-        <div
-            className="bg-brand flex items-center justify-center shrink-0"
-            style={{ width: size, height: size, borderRadius: 6 }}
-        >
-            <span
-                className="text-primary-foreground"
-                style={{ fontWeight: 900, fontSize: size * 0.6, lineHeight: 1, letterSpacing: '-0.03em' }}
-            >
-                C
-            </span>
-        </div>
-    )
-}
 
 // ─── Nav items ────────────────────────────────────────────────────────────────
 const NAV_TOP = [
@@ -83,32 +66,29 @@ function NavSidebar({
     const NavItem = ({ icon: Icon, label, id, action }: { icon: React.ElementType; label: string; id: string; action?: boolean }) => {
         const isActive = !action && active === id
         return (
-            <button
+            <Button
+                variant="ghost"
                 onClick={() => {
                     if (!action) setActive(id)
                     if (id === 'home') navigate('/')
                     if (id === 'settings') onSettingsOpen()
                 }}
                 title={collapsed ? label : undefined}
-                className="flex items-center w-full transition-all duration-150"
+                className={cn(
+                    'flex items-center w-full h-10 justify-start gap-0 hover:bg-secondary',
+                    isActive ? 'bg-secondary text-foreground' : 'text-muted-foreground',
+                )}
                 style={{
                     borderRadius: 6,
-                    background: isActive ? 'var(--color-secondary)' : 'transparent',
-                    color: isActive ? 'var(--color-foreground)' : 'var(--color-muted-foreground)',
-                    height: 40,
-                    paddingLeft: PL,
-                    paddingRight: PR,
-                    gap: GAP,
+                    paddingLeft: PL, paddingRight: PR, gap: GAP,
                 }}
-                onMouseEnter={e => { if (!isActive) e.currentTarget.style.background = 'var(--color-secondary)' }}
-                onMouseLeave={e => { if (!isActive) e.currentTarget.style.background = 'transparent' }}
             >
                 <span className="flex items-center justify-center shrink-0" style={{ width: IW }}>
                     <Icon size={17} />
                 </span>
                 {!collapsed && <span className="text-[13.5px] font-medium truncate">{label}</span>}
                 {isActive && !collapsed && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-muted-foreground shrink-0" />}
-            </button>
+            </Button>
         )
     }
 
@@ -117,17 +97,14 @@ function NavSidebar({
             className="flex flex-col shrink-0 h-full transition-all duration-200 ease-in-out overflow-hidden bg-background border-r border-border"
             style={{ width: collapsed ? 52 : 220, boxShadow: '2px 0 12px rgba(0,0,0,0.06)' }}
         >
-            {/* Brand — same PL/IW/GAP so logo column = icon column */}
+            {/* Brand */}
             <div
                 className="flex items-center shrink-0 border-b border-border"
                 style={{ height: 48, paddingLeft: PL, paddingRight: PR, gap: GAP }}
             >
                 <span className="flex items-center justify-center shrink-0" style={{ width: IW }}>
-                    <Logo size={22} />
+                    <Logo size={22} showName={!collapsed} nameSizePx={14.5} className='w-full' />
                 </span>
-                {!collapsed && (
-                    <span className="font-bold text-[14.5px] tracking-tight text-foreground truncate">{APP_NAME}</span>
-                )}
             </div>
 
             {/* Top nav */}
@@ -141,31 +118,25 @@ function NavSidebar({
 
                 {/* Bell — notifications */}
                 <div className="relative">
-                    <button
+                    <Button
                         ref={bellRef}
+                        variant="ghost"
                         onClick={onNotifOpen}
                         title={collapsed ? 'Notifications' : undefined}
-                        className="flex items-center w-full transition-all duration-150"
-                        style={{
-                            borderRadius: 6,
-                            background: notifOpen ? 'var(--color-secondary)' : 'transparent',
-                            color: notifOpen ? 'var(--color-foreground)' : 'var(--color-muted-foreground)',
-                            height: 40,
-                            paddingLeft: PL,
-                            paddingRight: PR,
-                            gap: GAP,
-                        }}
-                        onMouseEnter={e => { if (!notifOpen) e.currentTarget.style.background = 'var(--color-secondary)' }}
-                        onMouseLeave={e => { if (!notifOpen) e.currentTarget.style.background = 'transparent' }}
+                        className={cn(
+                            'flex items-center w-full h-10 justify-start hover:bg-secondary',
+                            notifOpen ? 'bg-secondary text-foreground' : 'text-muted-foreground',
+                        )}
+                        style={{ borderRadius: 6, paddingLeft: PL, paddingRight: PR, gap: GAP }}
                     >
                         <span className="relative flex items-center justify-center shrink-0" style={{ width: IW }}>
                             <Bell size={17} />
                             {NOTIFS.some(n => n.unread) && (
-                                <span className="absolute -top-1 -right-0.5 w-2 h-2 rounded-full border-2 border-white" style={{ background: '#3b82f6' }} />
+                                <span className="absolute -top-1 -right-0.5 w-2 h-2 rounded-full border-2 border-background" style={{ background: 'var(--color-info)' }} />
                             )}
                         </span>
                         {!collapsed && <span className="text-[13.5px] font-medium truncate">Notifications</span>}
-                    </button>
+                    </Button>
 
                     <NotificationPopover
                         open={notifOpen}
@@ -175,26 +146,18 @@ function NavSidebar({
                 </div>
 
                 {/* Collapse toggle */}
-                <button
+                <Button
+                    variant="ghost"
                     onClick={onToggle}
-                    className="flex items-center w-full transition-all duration-150 mt-0.5"
-                    style={{
-                        borderRadius: 6,
-                        height: 38,
-                        color: 'var(--color-muted-foreground)',
-                        paddingLeft: PL,
-                        paddingRight: PR,
-                        gap: GAP,
-                    }}
-                    onMouseEnter={e => { e.currentTarget.style.background = 'var(--color-secondary)'; e.currentTarget.style.color = 'var(--color-foreground)' }}
-                    onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--color-muted-foreground)' }}
+                    className="flex items-center w-full mt-0.5 h-9 justify-start text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    style={{ borderRadius: 6, paddingLeft: PL, paddingRight: PR, gap: GAP }}
                     title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
                 >
                     <span className="flex items-center justify-center shrink-0" style={{ width: IW }}>
                         {collapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
                     </span>
                     {!collapsed && <span className="text-[13.5px] font-medium">Collapse</span>}
-                </button>
+                </Button>
             </div>
         </aside>
     )
@@ -230,6 +193,7 @@ export default function SessionPage() {
             if (isDragging.current) {
                 isDragging.current = false
                 setSplitPct(prev => {
+                    // eslint-disable-next-line no-empty
                     try { localStorage.setItem('session-split-pct', String(prev)) } catch {}
                     return prev
                 })

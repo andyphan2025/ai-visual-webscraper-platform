@@ -40,6 +40,23 @@
     --radius-md: calc(var(--radius) - 2px);
     --radius-sm: calc(var(--radius) - 4px);
 
+    /* ── Status / semantic colors ── */
+    --color-info:              #3b82f6;
+    --color-info-bg:           #eff6ff;
+    --color-status-live:       #16a34a;  /* running / connected */
+    --color-status-live-bg:    #f0fdf4;
+    --color-status-warn:       #b45309;  /* queued / warning */
+    --color-status-warn-bg:    #fefce8;
+    --color-status-error:      #dc2626;  /* failed / error */
+    --color-status-error-bg:   #fef2f2;
+    --color-status-done:       #71717a;  /* completed / neutral */
+    --color-status-done-bg:    #f4f4f5;
+
+    /* ── Component tokens ── */
+    --color-progress-track:    #f0f0f0;  /* progress bar background */
+    --color-progress-done:     #d4d4d8;  /* progress bar at 100% */
+    --color-drag-handle:       #e4e4e7;  /* drag handle pill */
+
     --animate-accordion-down: accordion-down 0.2s ease-out;
     --animate-accordion-up: accordion-up 0.2s ease-out;
 

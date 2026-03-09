@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
+import { Button } from '@/ui/button'
 
 const ease = [0.22, 1, 0.36, 1] as const
 
@@ -86,16 +87,16 @@ export default function PricingSection() {
                             </div>
 
                             {/* CTA */}
-                            <button
+                            <Button
                                 onClick={() => navigate('/app')}
-                                className={`w-full py-3 rounded-[6px] font-bold text-[14px] tracking-tight transition-all duration-150 ${
+                                className={`w-full py-3 rounded-[6px] font-bold text-[14px] tracking-tight h-auto ${
                                     plan.highlight
                                         ? 'bg-white text-brand hover:bg-zinc-100 shadow-lg'
                                         : 'bg-brand text-white hover:bg-brand-hover shadow-md'
                                 }`}
                             >
                                 Try this plan
-                            </button>
+                            </Button>
 
                             {/* Features */}
                             <ul className="flex flex-col gap-2.5 pt-1">

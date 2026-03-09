@@ -1,6 +1,8 @@
-import { useState, useRef, useEffect, memo, useMemo, useCallback } from 'react'
-import { Globe, Terminal, Trash2, Plug, Play, Square } from 'lucide-react'
+import { memo, useState, useRef, useEffect, useCallback, useMemo } from 'react'
+import { Terminal, Globe, Trash2, Plug, Square, Play } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Badge, jobStatusVariant } from '@/ui/badge'
+import { Button } from '@/ui/button'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 export type LogLevel = 'log' | 'warn' | 'error' | 'info'
@@ -15,9 +17,9 @@ export interface NetworkEntry {
 // ─── Mock Jobs + Integrations ─────────────────────────────────────────────────
 type JobStatus = 'Running' | 'Queued' | 'Completed' | 'Stopped'
 const JOBS_INITIAL = [
-    { id: 'j1', name: 'Product price monitor', type: 'Recurring', status: 'Running'   as JobStatus, pct: 62,  sc: '#16a34a', sb: '#f0fdf4' },
-    { id: 'j2', name: 'Competitor scrape',     type: 'One-time',  status: 'Queued'    as JobStatus, pct: 0,   sc: '#b45309', sb: '#fefce8' },
-    { id: 'j3', name: 'Daily news digest',     type: 'Recurring', status: 'Completed' as JobStatus, pct: 100, sc: '#71717a', sb: '#f4f4f5' },
+    { id: 'j1', name: 'Product price monitor', type: 'Recurring', status: 'Running'   as JobStatus, pct: 62  },
+    { id: 'j2', name: 'Competitor scrape',     type: 'One-time',  status: 'Queued'    as JobStatus, pct: 0   },
+    { id: 'j3', name: 'Daily news digest',     type: 'Recurring', status: 'Completed' as JobStatus, pct: 100 },
 ]
 const INTEGRATIONS_INITIAL = [
     { id: 'slack',   name: 'Slack',   connected: true,  desc: 'Connected Mar 1, 2025'    },
@@ -54,23 +56,25 @@ interface TabBtnProps {
 }
 const TabBtn = memo(function TabBtn({ id, label, badge, activeTab, hasError, onSelect }: TabBtnProps) {
     return (
-        <button
+        <Button
+            variant="ghost"
+            size="sm"
             onClick={() => onSelect(id)}
             className={cn(
-                'flex items-center gap-1.5 px-3 h-full text-[11.5px] font-medium border-b-2 transition-colors whitespace-nowrap shrink-0',
+                'flex items-center gap-1.5 px-3 h-full rounded-none border-b-2 text-[11.5px] font-medium whitespace-nowrap shrink-0',
                 activeTab === id
-                    ? 'border-blue-500 text-blue-600'
-                    : 'border-transparent text-zinc-500 hover:text-zinc-700',
+                    ? 'border-blue-500 text-blue-600 hover:text-blue-600 hover:bg-transparent'
+                    : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-transparent',
             )}
         >
             {label}
             {badge !== undefined && badge > 0 && (
                 <span className={cn(
                     'px-1 py-0.5 text-[9px] font-bold rounded',
-                    id === 'console' && hasError ? 'bg-red-100 text-red-600' : 'bg-zinc-100 text-zinc-500'
+                    id === 'console' && hasError ? 'bg-[--color-status-error-bg] text-[--color-status-error]' : 'bg-secondary text-muted-foreground'
                 )}>{badge}</span>
             )}
-        </button>
+        </Button>
     )
 })
 
@@ -98,21 +102,23 @@ export const DevToolsPanel = memo(function DevToolsPanel({
     }, [])
 
     return (
-        <div className="flex flex-col h-full border-t border-zinc-200 bg-white overflow-hidden">
+        <div className="flex flex-col h-full border-t border-border bg-background overflow-hidden">
             {/* ── Tab bar ── */}
-            <div className="flex items-center h-9 px-2 border-b border-zinc-100 shrink-0 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
+            <div className="flex items-center h-9 px-2 border-b border-border shrink-0 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
                 <TabBtn id="console"      label="Console"      badge={errorCount + warnCount} activeTab={tab} hasError={errorCount > 0} onSelect={setTab} />
                 <TabBtn id="network"      label="Network"      badge={network.length}          activeTab={tab} hasError={false}          onSelect={setTab} />
                 <TabBtn id="jobs"         label="Jobs"                                         activeTab={tab} hasError={false}          onSelect={setTab} />
                 <TabBtn id="integrations" label="Integrations"                                 activeTab={tab} hasError={false}          onSelect={setTab} />
 
                 {(tab === 'console' || tab === 'network') && (
-                    <button
+                    <Button
+                        variant="ghost"
+                        size="sm"
                         onClick={tab === 'console' ? onClearLogs : onClearNetwork}
-                        className="ml-auto flex items-center gap-1 px-2 py-1 text-[10.5px] text-zinc-400 hover:text-zinc-600 transition-colors shrink-0"
+                        className="ml-auto flex items-center gap-1 px-2 h-6 text-[10.5px] text-muted-foreground hover:text-foreground shrink-0"
                     >
                         <Trash2 size={11} /> Clear
-                    </button>
+                    </Button>
                 )}
             </div>
 
@@ -188,31 +194,41 @@ export const DevToolsPanel = memo(function DevToolsPanel({
                 style={{ display: tab === 'jobs' ? 'flex' : 'none', scrollbarWidth: 'thin' }}
             >
                 {jobs.map(j => (
-                    <div key={j.id} className="flex items-center gap-3 px-3 py-2.5 border border-zinc-100 shrink-0" style={{ borderRadius: 8 }}>
+                    <div key={j.id} className="flex items-center gap-3 px-3 py-2.5 border border-border shrink-0" style={{ borderRadius: 8 }}>
                         <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1.5">
-                                <p className="text-[12px] font-semibold text-zinc-800 truncate">{j.name}</p>
-                                <span className="shrink-0 text-[10px] font-medium text-zinc-400 px-1.5 py-0.5 bg-zinc-100" style={{ borderRadius: 99 }}>{j.type}</span>
+                                <p className="text-[12px] font-semibold text-foreground truncate">{j.name}</p>
+                                <span className="shrink-0 text-[10px] font-medium text-muted-foreground px-1.5 py-0.5 bg-secondary" style={{ borderRadius: 99 }}>{j.type}</span>
                             </div>
-                            <div className="h-1 rounded-full overflow-hidden" style={{ background: '#f0f0f0' }}>
+                            <div className="h-1 rounded-full overflow-hidden" style={{ background: 'var(--color-progress-track)' }}>
                                 <div className="h-full rounded-full transition-all"
-                                    style={{ width: `${j.pct}%`, background: j.pct === 100 ? '#d4d4d8' : '#0D0C22' }} />
+                                    style={{ width: `${j.pct}%`, background: j.pct === 100 ? 'var(--color-progress-done)' : 'var(--color-brand)' }} />
                             </div>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
-                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ color: j.sc, background: j.sb }}>{j.status}</span>
+                            <Badge variant={jobStatusVariant(j.status)}>{j.status}</Badge>
                             {j.status === 'Running' ? (
-                                <button
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
                                     onClick={() => setJobs(p => p.map(x => x.id === j.id
-                                        ? { ...x, status: 'Stopped' as JobStatus, sc: '#71717a', sb: '#f4f4f5' } : x))}
-                                    className="flex items-center justify-center w-6 h-6 rounded hover:bg-red-50 text-red-400 transition-colors" title="Stop"
-                                ><Square size={11} strokeWidth={2.5} /></button>
+                                        ? { ...x, status: 'Stopped' as JobStatus } : x))}
+                                    className="w-6 h-6 text-[--color-status-error] hover:bg-[--color-status-error-bg]"
+                                    title="Stop"
+                                >
+                                    <Square size={11} strokeWidth={2.5} />
+                                </Button>
                             ) : j.status !== 'Completed' ? (
-                                <button
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
                                     onClick={() => setJobs(p => p.map(x => x.id === j.id
-                                        ? { ...x, status: 'Running' as JobStatus, sc: '#16a34a', sb: '#f0fdf4' } : x))}
-                                    className="flex items-center justify-center w-6 h-6 rounded hover:bg-emerald-50 text-emerald-500 transition-colors" title="Run"
-                                ><Play size={11} strokeWidth={2.5} /></button>
+                                        ? { ...x, status: 'Running' as JobStatus } : x))}
+                                    className="w-6 h-6 text-[--color-status-live] hover:bg-[--color-status-live-bg]"
+                                    title="Run"
+                                >
+                                    <Play size={11} strokeWidth={2.5} />
+                                </Button>
                             ) : null}
                         </div>
                     </div>
@@ -225,34 +241,40 @@ export const DevToolsPanel = memo(function DevToolsPanel({
                 style={{ display: tab === 'integrations' ? 'flex' : 'none', scrollbarWidth: 'thin' }}
             >
                 {integrations.map(intg => (
-                    <div key={intg.id} className="flex items-center justify-between px-4 py-3 border-b border-zinc-50 shrink-0">
+                    <div key={intg.id} className="flex items-center justify-between px-4 py-3 border-b border-border shrink-0">
                         <div className="flex items-center gap-3">
                             <div className="flex items-center justify-center w-7 h-7"
-                                style={{ borderRadius: 8, background: intg.connected ? '#f0fdf4' : '#f4f4f5' }}>
-                                <Plug size={13} strokeWidth={2} style={{ color: intg.connected ? '#16a34a' : '#a1a1aa' }} />
+                                style={{ borderRadius: 8, background: intg.connected ? 'var(--color-status-live-bg)' : 'var(--color-status-done-bg)' }}>
+                                <Plug size={13} strokeWidth={2} style={{ color: intg.connected ? 'var(--color-status-live)' : 'var(--color-status-done)' }} />
                             </div>
                             <div>
-                                <p className="text-[12px] font-semibold text-zinc-800">{intg.name}</p>
-                                <p className="text-[10.5px] text-zinc-400">{intg.desc}</p>
+                                <p className="text-[12px] font-semibold text-foreground">{intg.name}</p>
+                                <p className="text-[10.5px] text-muted-foreground">{intg.desc}</p>
                             </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                             {intg.connected && (
-                                <button
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
                                     onClick={() => flashTrigger(intg.id)}
                                     className={cn(
-                                        'flex items-center gap-1 px-2.5 h-7 text-[11px] font-medium rounded transition-all',
+                                        'h-7 px-2.5 text-[11px] font-medium rounded',
                                         triggerFlash === intg.id
-                                            ? 'bg-emerald-500 text-white'
-                                            : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+                                            ? 'bg-[--color-status-live] text-white hover:bg-[--color-status-live]'
+                                            : 'bg-secondary text-muted-foreground hover:bg-secondary/80'
                                     )}
                                 >
                                     {triggerFlash === intg.id ? '✓ Sent' : 'Send page data'}
-                                </button>
+                                </Button>
                             )}
-                            <button className="flex items-center gap-1 px-2.5 h-7 text-[11px] font-medium border border-zinc-200 rounded hover:bg-zinc-50 transition-all text-zinc-500">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 px-2.5 text-[11px] font-medium"
+                            >
                                 {intg.connected ? 'Configure' : 'Connect'}
-                            </button>
+                            </Button>
                         </div>
                     </div>
                 ))}
