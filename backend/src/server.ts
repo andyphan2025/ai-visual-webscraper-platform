@@ -3,62 +3,84 @@ dotenv.config();
 
 import express from 'express';
 import http from 'http';
-import { Server } from 'socket.io';
-import { BrowserSession } from './BrowserSession';
+import cors from 'cors';
+import { Server as WebSocketServer } from 'ws';
+import authRoutes from './routes/auth';
+import userRoutes from './routes/users';
+import sessionsRoutes from './routes/sessions';
 
 const app = express();
+app.use(express.json());
+app.use(cors());
+
+// Mount REST Routes
+app.use('/auth', authRoutes);
+app.use('/users', userRoutes);
+app.use('/sessions', sessionsRoutes);
+
 const server = http.createServer(app);
-const io = new Server(server, {
-    cors: {
-        origin: "*",
-        methods: ["GET", "POST"]
+
+// The Switchboard: WebSocket Relay
+const wss = new WebSocketServer({ server });
+const sessions = new Map<string, { user: any, worker: any, buffer: any[] }>();
+
+wss.on('connection', (ws, req) => {
+    const url = new URL(req.url || '', `http://${req.headers.host}`);
+    const type = url.searchParams.get('type'); // 'user' or 'worker'
+    const sessionId = url.searchParams.get('id');
+
+    if (!sessionId) {
+        ws.close(1008, 'Session ID required');
+        return;
     }
-});
 
-const sessions = new Map<string, BrowserSession>();
+    if (!sessions.has(sessionId)) {
+        sessions.set(sessionId, { user: null, worker: null, buffer: [] });
+    }
+    const session = sessions.get(sessionId)!;
 
-io.on('connection', (socket) => {
-    console.log('User connected:', socket.id);
+    if (type === 'worker') {
+        session.worker = ws;
+        console.log(`[Switchboard] Worker connected for session ${sessionId}`);
 
-    const session = new BrowserSession(socket);
-    sessions.set(socket.id, session);
+        // Flush any buffered user messages to the worker
+        session.buffer.forEach(msg => ws.send(msg));
+        session.buffer = [];
 
-    session.init().catch(e => console.error('Failed to init session:', e));
+        // Relay messages from Worker -> User (Screencast, Status updates)
+        ws.on('message', (msg) => {
+            if (session.user && session.user.readyState === ws.OPEN) {
+                session.user.send(msg.toString());
+            }
+        });
 
-    socket.on('navigate', async (url: string) => {
-        console.log(`Navigating to ${url} for ${socket.id}`);
-        await session.navigate(url);
-    });
+        ws.on('close', () => {
+            console.log(`[Switchboard] Worker disconnected for ${sessionId}`);
+            session.worker = null;
+        });
+    }
+    else if (type === 'user') {
+        session.user = ws;
+        console.log(`[Switchboard] User connected for session ${sessionId}`);
 
-    socket.on('interaction', async (event: any) => {
-        await session.handleInput(event);
-    });
+        // Relay messages from User -> Worker (Interactions, commands)
+        ws.on('message', (msg) => {
+            if (session.worker && session.worker.readyState === ws.OPEN) {
+                session.worker.send(msg.toString());
+            } else {
+                // Buffer user input if worker isn't hot yet
+                session.buffer.push(msg.toString());
+            }
+        });
 
-    socket.on('get_recording', () => {
-        const events = session.getEvents();
-        socket.emit('recording_data', events);
-    });
-
-    socket.on('go_back', async () => {
-        await session.goBack();
-    });
-
-    socket.on('go_forward', async () => {
-        await session.goForward();
-    });
-
-    socket.on('replay', async () => {
-        await session.replay();
-    });
-
-    socket.on('disconnect', async () => {
-        console.log('User disconnected:', socket.id);
-        await session.close();
-        sessions.delete(socket.id);
-    });
+        ws.on('close', () => {
+            console.log(`[Switchboard] User disconnected for ${sessionId}`);
+            session.user = null;
+        });
+    }
 });
 
 const PORT = 3000;
 server.listen(PORT, () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+    console.log(`[Coordinator] Server running on http://localhost:${PORT}`);
 });

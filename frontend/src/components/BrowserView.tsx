@@ -1,5 +1,4 @@
 import { useRef, useState, useEffect } from 'react'
-import io, { Socket } from 'socket.io-client'
 import { ArrowLeft, ArrowRight, RotateCcw, Link, Globe, Wifi, WifiOff, Download } from 'lucide-react'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/input'
@@ -13,80 +12,71 @@ interface ReplayStatus {
     duration?: number;
 }
 
-export function BrowserView() {
-    // Socket & Session State
-    const [socket, setSocket] = useState<Socket | null>(null)
-    const [isConnected, setIsConnected] = useState(false)
+interface BrowserViewProps {
+    socket: WebSocket | null;
+    isConnected: boolean;
+}
+
+export function BrowserView({ socket, isConnected }: BrowserViewProps) {
+    // Session State
     const [replayStatus, setReplayStatus] = useState<ReplayStatus | null>(null);
     const [countdown, setCountdown] = useState<number>(0);
-    const socketRef = useRef<Socket | null>(null)
 
     const [url, setUrl] = useState('https://google.com')
     const canvasRef = useRef<HTMLCanvasElement>(null)
     const [isFocused, setIsFocused] = useState(false)
 
     useEffect(() => {
-        // Initial connection
-        const newSocket = io('http://localhost:3000', {
-            transports: ['websocket']
-        })
-        socketRef.current = newSocket
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setSocket(newSocket)
+        if (!socket) return;
 
-        newSocket.on('connect', () => {
-            setIsConnected(true)
-            console.log('Connected to backend')
-        })
+        const handleMessage = (event: MessageEvent) => {
+            try {
+                const message = JSON.parse(event.data);
 
-        newSocket.on('disconnect', () => {
-            setIsConnected(false)
-            console.log('Disconnected')
-        })
-
-        newSocket.on('replay_status', (status: ReplayStatus) => {
-            setReplayStatus(status);
-            if (status.state === 'waiting' && status.duration) {
-                setCountdown(Math.ceil(status.duration / 1000));
-            } else if (status.state === 'finished') {
-                setTimeout(() => setReplayStatus(null), 3000);
-            }
-        });
-
-        newSocket.on('recording_data', (events: unknown[]) => {
-            const blob = new Blob([JSON.stringify(events, null, 2)], { type: 'application/json' })
-            const url = URL.createObjectURL(blob)
-            const a = document.createElement('a')
-            a.href = url
-            a.download = `recording-${Date.now()}.json`
-            document.body.appendChild(a)
-            a.click()
-            document.body.removeChild(a)
-            URL.revokeObjectURL(url)
-        });
-
-        // Frame handling
-        const onFrame = ({ data }: { data: string }) => {
-            const img = new Image()
-            img.onload = () => {
-                const canvas = canvasRef.current
-                if (canvas) {
-                    const ctx = canvas.getContext('2d')
-                    if (ctx) {
-                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+                if (message.type === 'frame') {
+                    const img = new Image()
+                    img.onload = () => {
+                        const canvas = canvasRef.current
+                        if (canvas) {
+                            const ctx = canvas.getContext('2d')
+                            if (ctx) {
+                                ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+                            }
+                        }
+                    }
+                    img.src = `data:image/jpeg;base64,${message.data}`
+                }
+                else if (message.type === 'replay_status') {
+                    const status = message.data as ReplayStatus;
+                    setReplayStatus(status);
+                    if (status.state === 'waiting' && status.duration) {
+                        setCountdown(Math.ceil(status.duration / 1000));
+                    } else if (status.state === 'finished') {
+                        setTimeout(() => setReplayStatus(null), 3000);
                     }
                 }
+                else if (message.type === 'recording_data') {
+                    const events = message.data as unknown[];
+                    const blob = new Blob([JSON.stringify(events, null, 2)], { type: 'application/json' })
+                    const dlUrl = URL.createObjectURL(blob)
+                    const a = document.createElement('a')
+                    a.href = dlUrl
+                    a.download = `recording-${Date.now()}.json`
+                    document.body.appendChild(a)
+                    a.click()
+                    document.body.removeChild(a)
+                    URL.revokeObjectURL(dlUrl)
+                }
+            } catch (err) {
+                console.error('Failed to parse websocket message', err);
             }
-            img.src = `data:image/jpeg;base64,${data}`
-        }
+        };
 
-        newSocket.on('frame', onFrame)
-
+        socket.addEventListener('message', handleMessage);
         return () => {
-            newSocket.off('frame', onFrame)
-            newSocket.disconnect()
-        }
-    }, [])
+            socket.removeEventListener('message', handleMessage);
+        };
+    }, [socket])
 
     useEffect(() => {
         let interval: ReturnType<typeof setInterval>;
@@ -99,23 +89,23 @@ export function BrowserView() {
     }, [replayStatus, countdown]);
 
     const handleNavigate = () => {
-        socket?.emit('navigate', url)
+        socket?.send(JSON.stringify({ type: 'navigate', url }))
     }
 
     const handleDownloadRecording = () => {
-        socket?.emit('get_recording');
+        socket?.send(JSON.stringify({ type: 'get_recording' }))
     }
 
     const handleBack = () => {
-        socket?.emit('go_back');
+        socket?.send(JSON.stringify({ type: 'go_back' }))
     }
 
     const handleForward = () => {
-        socket?.emit('go_forward');
+        socket?.send(JSON.stringify({ type: 'go_forward' }))
     }
 
     const handleReplay = () => {
-        socket?.emit('replay');
+        socket?.send(JSON.stringify({ type: 'replay' }))
     }
 
     const handleInteraction = (
@@ -129,27 +119,27 @@ export function BrowserView() {
         const scaleX = canvas.width / rect.width
         const scaleY = canvas.height / rect.height
 
-        const payload: Record<string, unknown> = { type }
+        const eventPayload: Record<string, unknown> = { type }
 
         if (type.startsWith('mouse') || type === 'wheel') {
             const me = e as React.MouseEvent;
-            payload.x = (me.clientX - rect.left) * scaleX
-            payload.y = (me.clientY - rect.top) * scaleY
+            eventPayload.x = (me.clientX - rect.left) * scaleX
+            eventPayload.y = (me.clientY - rect.top) * scaleY
         }
 
         if (type === 'wheel') {
             const we = e as React.WheelEvent;
-            payload.deltaX = we.deltaX;
-            payload.deltaY = we.deltaY;
+            eventPayload.deltaX = we.deltaX;
+            eventPayload.deltaY = we.deltaY;
         }
 
         if (type.startsWith('key')) {
             const ke = e as React.KeyboardEvent;
-            payload.key = ke.key
-            payload.char = ke.key;
+            eventPayload.key = ke.key
+            eventPayload.char = ke.key;
         }
 
-        socket?.emit('interaction', payload)
+        socket?.send(JSON.stringify({ type: 'interaction', event: eventPayload }))
     }
 
     return (

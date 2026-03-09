@@ -1,4 +1,5 @@
 import { Conversation } from './llm/Conversation';
+import { LLMClient } from './llm/LLMClient';
 
 // ... (keep previous tests)
 

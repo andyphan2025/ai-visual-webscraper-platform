@@ -11,13 +11,37 @@ interface Message {
     content: string;
 }
 
-export function ChatInterface() {
+interface ChatInterfaceProps {
+    socket: WebSocket | null;
+}
+
+export function ChatInterface({ socket }: ChatInterfaceProps) {
     const [messages, setMessages] = useState<Message[]>([
         { id: 1, role: 'agent', content: 'Hello! I am your AI agent. How can I help you browse today?' }
     ])
     const [input, setInput] = useState('')
     const [isTyping, setIsTyping] = useState(false)
     const messagesEndRef = useRef<HTMLDivElement>(null)
+
+    useEffect(() => {
+        if (!socket) return;
+
+        const handleMessage = (event: MessageEvent) => {
+            try {
+                const message = JSON.parse(event.data);
+                if (message.type === 'agent-response') {
+                    const agentMsg: Message = { id: Date.now(), role: 'agent', content: message.content }
+                    setMessages(prev => [...prev, agentMsg])
+                    setIsTyping(false)
+                }
+            } catch (err) {
+                // Ignore non-json or unrelated messages
+            }
+        };
+
+        socket.addEventListener('message', handleMessage);
+        return () => socket.removeEventListener('message', handleMessage);
+    }, [socket]);
 
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
@@ -28,19 +52,19 @@ export function ChatInterface() {
     }, [messages])
 
     const handleSend = () => {
-        if (!input.trim()) return
+        if (!input.trim() || !socket) return
 
         const userMsg: Message = { id: Date.now(), role: 'user', content: input }
         setMessages(prev => [...prev, userMsg])
+
+        // Send to worker via Switchboard
+        socket.send(JSON.stringify({
+            type: 'agent-command',
+            prompt: input
+        }))
+
         setInput('')
         setIsTyping(true)
-
-        // Simulate agent response
-        setTimeout(() => {
-            const agentMsg: Message = { id: Date.now() + 1, role: 'agent', content: `I received your command: "${userMsg.content}". Working on it...` }
-            setMessages(prev => [...prev, agentMsg])
-            setIsTyping(false)
-        }, 1500)
     }
 
     return (
