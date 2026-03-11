@@ -3,36 +3,57 @@ dotenv.config();
 
 import { chromium } from 'patchright';
 import WebSocket from 'ws';
-import { Agent, BrowserClient, LLMService, GeminiProvider } from '../../ai-browser-agent/src/index';
+import { Agent, BrowserClient, LLMService, GeminiProvider } from '@avs/ai-browser-agent';
+
+import http from 'http';
 
 /**
  * The Worker (Browser Container)
  * Runs in Cloud Run. Connects OUT to the Coordinator.
  */
 async function startWorker() {
+    // Start a dummy HTTP server for Cloud Run health checks
+    const port = process.env.PORT || 8080;
+    http.createServer((req, res) => {
+        res.writeHead(200);
+        res.end('Worker is running');
+    }).listen(port);
+    console.log(`[Worker] Health check server listening on port ${port}`);
     const coordinatorUrl = process.env.COORDINATOR_URL || 'ws://localhost:3000';
     const sessionId = process.env.SESSION_ID;
 
     if (!sessionId) {
-        console.error('SESSION_ID is required');
-        process.exit(1);
+        console.warn('[Worker] No SESSION_ID provided. Staying alive for health checks...');
+        return;
     }
 
     console.log(`[Worker] Starting for session ${sessionId}...`);
 
-    const ws = new WebSocket(`${coordinatorUrl}?type=worker&id=${sessionId}`);
-
-    ws.on('open', () => {
-        console.log(`[Worker] Connected to Coordinator at ${coordinatorUrl}`);
-    });
+    let ws: WebSocket;
+    while (true) {
+        try {
+            ws = new WebSocket(`${coordinatorUrl}?type=worker&id=${sessionId}`);
+            // Briefly wait to see if 'error' fires immediately (some clients do)
+            await new Promise((resolve, reject) => {
+                ws.once('open', resolve);
+                ws.once('error', reject);
+            });
+            console.log(`[Worker] Connected to Coordinator at ${coordinatorUrl}`);
+            break;
+        } catch (err) {
+            console.error('[Worker] Failed to connect to coordinator, retrying in 2s...');
+            await new Promise(r => setTimeout(r, 2000));
+        }
+    }
 
     ws.on('error', (err) => {
-        console.error('[Worker] WebSocket error:', err);
+        console.error('[Worker] WebSocket connection error:', err);
     });
 
     // Launch headless browser
     const browser = await chromium.launch({
         headless: true,
+        executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
         args: ['--no-sandbox', '--disable-setuid-sandbox']
     });
     const context = await browser.newContext({

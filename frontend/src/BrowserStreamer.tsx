@@ -8,6 +8,7 @@ import { Input } from './ui/input'
 import { Separator } from './ui/separator'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip'
 import { cn } from './lib/utils'
+import { env } from './env'
 
 function BrowserStreamer() {
     const [url, setUrl] = useState('https://google.com')
@@ -27,10 +28,11 @@ function BrowserStreamer() {
     useEffect(() => {
         // Initial connection
         // Note: In a real app, connection logic might need to be centralized or passed down
-        const socket = io('http://localhost:3000', {
+        const socket = io(env.VITE_API_URL, {
             transports: ['websocket']
         })
         socketRef.current = socket
+
 
         socket.on('connect', () => {
             setIsConnected(true)

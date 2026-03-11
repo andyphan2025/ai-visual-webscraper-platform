@@ -4,6 +4,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { Zap, Mail, Lock, ArrowRight, Loader2 } from 'lucide-react'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
+import { env } from '../env'
 
 export default function AuthPage() {
     const navigate = useNavigate()
@@ -20,7 +21,7 @@ export default function AuthPage() {
         setLoading(true)
         setError('')
 
-        const endpoint = isLogin ? 'http://localhost:3000/auth/login' : 'http://localhost:3000/users'
+        const endpoint = isLogin ? `${env.VITE_API_URL}/auth/login` : `${env.VITE_API_URL}/users`
 
         try {
             const response = await fetch(endpoint, {
@@ -40,7 +41,7 @@ export default function AuthPage() {
                 navigate('/app')
             } else {
                 // After signup, automatically log in
-                const loginResponse = await fetch('http://localhost:3000/auth/login', {
+                const loginResponse = await fetch(`${env.VITE_API_URL}/auth/login`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email, password })

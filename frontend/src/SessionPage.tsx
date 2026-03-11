@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { BrowserView } from './components/BrowserView'
 import { ChatInterface } from './components/ChatInterface'
 import { ResizableLayout } from './components/ResizableLayout'
+import { env } from './env'
 
 export default function SessionPage() {
     const navigate = useNavigate()
@@ -16,7 +17,7 @@ export default function SessionPage() {
             return
         }
 
-        const ws = new WebSocket('ws://localhost:3000?type=user&id=test-session-123')
+        const ws = new WebSocket(`${env.VITE_WS_URL}?type=user&id=test-session-123`)
         setSocket(ws)
 
         ws.onopen = () => setIsConnected(true)
