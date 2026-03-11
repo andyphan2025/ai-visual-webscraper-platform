@@ -4,8 +4,15 @@ user_data
 **/.env*
 ai-browser-agent/avs-ai-browser-agent-0.0.1.tgz
 backend/package-lock.json
-.gitignore
 
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Docker
+docker-compose.override.yml
 # Logs
 logs
 *.log
@@ -112,3 +119,13 @@ dist
 # macOS
 .DS_Store
 **/.DS_Store
+
+# Python
+.venv/
+backend-python/.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
