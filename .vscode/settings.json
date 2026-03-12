@@ -1,0 +1,6 @@
+{
+    "python.defaultInterpreterPath": "/Users/andyphan/Code/ai-visual-scraper/backend-python/.venv/bin/python",
+    "python.analysis.extraPaths": [
+        "${workspaceFolder}/backend-python"
+    ]
+}

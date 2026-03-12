@@ -1,0 +1,33 @@
+services:
+  # ── FastAPI Coordinator ─────────────────────────────────────────────────────
+  api:
+    build:
+      context: ./backend-python
+      dockerfile: Dockerfile
+    container_name: ai-scraper-api
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=${DATABASE_URL}
+      - DIRECT_URL=${DIRECT_URL}
+      - JWT_SECRET=${JWT_SECRET}
+    env_file:
+      - .env
+    restart: unless-stopped
+
+  # ── Node.js Worker ──────────────────────────────────────────────────────────
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.worker
+    container_name: ai-scraper-worker
+    environment:
+      # Points back to the FastAPI coordinator WebSocket
+      - COORDINATOR_URL=ws://api:8000
+      - SESSION_ID=${WORKER_SESSION_ID:-test-session}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+    env_file:
+      - .env
+    depends_on:
+      - api
+    restart: "no"    # Workers are ephemeral; do not auto-restart

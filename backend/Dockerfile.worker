@@ -1,0 +1,33 @@
+# Node.js 20 slim base — Playwright needs Chromium deps
+FROM node:20-slim
+
+# Install Chromium OS-level dependencies for Patchright/Playwright
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    chromium \
+    libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 \
+    libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2 \
+    ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Copy the monorepo packages needed by the worker
+COPY ai-browser-agent ./ai-browser-agent
+COPY backend/package*.json ./backend/
+COPY backend/tsconfig.json ./backend/
+COPY backend/src ./backend/src
+
+# Build ai-browser-agent
+WORKDIR /app/ai-browser-agent
+RUN npm ci && npm run build 2>/dev/null || true
+
+# Build backend (worker only)
+WORKDIR /app/backend
+COPY backend/prisma ./prisma
+RUN npm install && npx prisma generate && npx tsc
+
+# Skip Playwright browser download — use system Chromium
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+ENV PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium
+
+CMD ["node", "dist/worker.js"]
