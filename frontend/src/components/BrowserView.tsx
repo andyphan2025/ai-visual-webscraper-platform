@@ -288,14 +288,14 @@ export function BrowserView() {
                                 </Button>
                             </div>
                         ) : (
-                            <button
+                            <Button
+                                variant="ghost"
                                 onClick={() => { setUrlDraft(url); setEditingUrl(true) }}
-                                className="flex items-center gap-2 w-full h-8 px-3 text-left transition-all hover:bg-secondary border border-border bg-secondary/60"
-                                style={{ borderRadius: 6 }}
+                                className="flex items-center gap-2 w-full h-8 px-3 text-left border border-border bg-secondary/60 hover:bg-secondary rounded-md justify-start"
                             >
                                 <Search size={12} className="text-muted-foreground shrink-0" />
                                 <span className="text-[12.5px] text-muted-foreground truncate flex-1">{url}</span>
-                            </button>
+                            </Button>
                         )}
                     </div>
 
@@ -323,7 +323,9 @@ export function BrowserView() {
                     <NavBtn icon={Maximize2} onClick={() => canvasRef.current?.requestFullscreen?.()} disabled={!isConnected} title="Fullscreen" />
 
                     {/* DevTools toggle */}
-                    <button
+                    <Button
+                        variant="ghost"
+                        size="sm"
                         onClick={() => setDevOpen(v => !v)}
                         className={cn(
                             'flex items-center gap-1.5 px-2.5 h-7 text-[11.5px] font-medium border transition-all',
@@ -342,7 +344,7 @@ export function BrowserView() {
                             <span className="ml-0.5 px-1 py-0.5 text-[9px] font-bold rounded bg-red-100 text-red-600">{errorCount}</span>
                         )}
                         {devOpen ? <ChevronDown size={11} /> : <ChevronUp size={11} />}
-                    </button>
+                    </Button>
                 </div>
             </div>
 

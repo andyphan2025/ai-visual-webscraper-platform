@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/ui/button'
 
 export const NOTIFS = [
@@ -43,19 +44,25 @@ export function NotificationPopover({
         return () => document.removeEventListener('mousedown', handler)
     }, [open, onClose, anchorRef])
 
-    if (!open || !pos) return null
-
     return (
-        <div
-            ref={popRef}
-            className="fixed z-[9999] flex flex-col overflow-hidden bg-background border border-border"
-            style={{
-                ...pos,
-                width: 360,
-                borderRadius: 10,
-                boxShadow: '0 8px 32px rgba(0,0,0,0.14)',
-            }}
-        >
+        <AnimatePresence>
+            {(open && pos) && (
+                <motion.div
+                    ref={popRef}
+                    key="notif"
+                    initial={{ opacity: 0, scale: 0.95, y: -6 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.95, y: -6 }}
+                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                    className="fixed z-[9999] flex flex-col overflow-hidden bg-background border border-border"
+                    style={{
+                        ...pos,
+                        width: 360,
+                        borderRadius: 10,
+                        boxShadow: '0 8px 32px rgba(0,0,0,0.14)',
+                        transformOrigin: 'top left',
+                    }}
+                >
             {/* Header */}
             <div className="flex items-center justify-between px-4 border-b border-border" style={{ height: 40 }}>
                 <p className="text-[12.5px] font-semibold text-foreground">Notifications</p>
@@ -100,6 +107,8 @@ export function NotificationPopover({
                     </div>
                 ))}
             </div>
-        </div>
+                </motion.div>
+            )}
+        </AnimatePresence>
     )
 }

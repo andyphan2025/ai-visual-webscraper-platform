@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { APP_NAME } from '@/lib/config'
+import { Button } from '@/ui/button'
 import { cn } from '@/lib/utils'
 
 interface LogoProps {
@@ -44,9 +45,10 @@ export function Logo({ size = 24, showName = false, nameSizePx = 14.5, clickable
     }
 
     return (
-        <button
+        <Button
+            variant="ghost"
             onClick={() => navigate('/')}
-            className={cn('flex items-center gap-2 cursor-pointer', className)}
+            className={cn('flex items-center gap-2 cursor-pointer h-auto p-0 hover:bg-transparent', className)}
             title="Go to home page"
         >
             {mark}
@@ -55,6 +57,6 @@ export function Logo({ size = 24, showName = false, nameSizePx = 14.5, clickable
                     {APP_NAME}
                 </span>
             )}
-        </button>
+        </Button>
     )
 }

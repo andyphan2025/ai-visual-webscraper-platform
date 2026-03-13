@@ -58,7 +58,8 @@ export function GlobalSettingsDrawer({ open, onClose }: { open: boolean; onClose
                 borderRadius: '10px 10px 0 0',
                 boxShadow: '0 -8px 40px rgba(0,0,0,0.12)',
                 height: open ? drawerHeight : 0,
-                transition: isDragging ? 'none' : 'height 0.25s cubic-bezier(0.4,0,0.2,1)',
+                opacity: open ? 1 : 0,
+                transition: isDragging ? 'none' : 'height 0.25s cubic-bezier(0.4,0,0.2,1), opacity 0.2s ease',
                 pointerEvents: open ? 'auto' : 'none',
             }}
         >
